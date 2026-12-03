@@ -222,7 +222,7 @@ function donut(cs,ks,tot){
 function rep(){
   const r=report(cy,cm);
   let h=`<div class="card story"><h2>📖 حكاية ${MN[cm]} ${cy}</h2>${r.lines.map(l=>`<p>${l}</p>`).join('')}`;
-  if(r.s.exp||r.s.inc)h+=`<button class="btn o" onclick="shareRep()">📤 ابعتي التقرير على واتساب</button><button class="btn s" style="margin-top:8px" onclick="exportXlsx()">📊 تصدير إكسل (الشهر ده)</button>`;
+  if(r.s.exp||r.s.inc)h+=`<button class="btn o" onclick="shareRep()">📤 ابعتي التقرير على واتساب</button><button class="btn" style="margin-top:10px" onclick="exportXlsx()">📊 تصدير إكسل (الشهر ده)</button>`;
   h+=`</div>`;
   if(r.ks.length)h+=`<div class="card"><h2>توزيع المصروف</h2>${donut(r.cs,r.ks,r.s.exp)}<div style="margin-top:12px">${r.ks.map((k,i)=>`<div class="row" style="padding:6px 0"><span><i class="dot" style="background:${COL[i%COL.length]}"></i>${ICON[k]||''} ${esc(k)}</span><b>${fmt(r.cs[k])} <small class="k">${Math.round(r.cs[k]/r.s.exp*100)}%</small></b></div>`).join('')}</div></div>`;
   const mons=[];for(let i=11;i>=0;i--){const d=new Date(cy,cm-i,1);mons.push([d,stats(monthTx(d.getFullYear(),d.getMonth())).exp])}
