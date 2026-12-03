@@ -88,6 +88,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--vm)}
 <div class="bal"><small id="bl"></small><div class="big" id="bg"></div></div></div>
 <main id="app"></main>
 <nav id="nav"></nav><div class="scrim" id="scrim"></div><div class="sheet" id="sheet"></div><div class="toast" id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const KEY='masrouf.v1';
 const CATS=[['🛒','بقالة وأكل'],['🏠','إيجار'],['💡','كهرباء ومياه'],['📶','إنترنت وموبايل'],['🎓','مدرسة وحضانة'],['🚗','مواصلات وبنزين'],['🍽️','مطاعم وخروج'],['👗','ملابس'],['💊','صحة'],['🎁','أخرى']];
@@ -95,7 +98,7 @@ const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B'
 const ICON=Object.fromEntries(CATS.map(c=>[c[1],c[0]]));
 const DEF={cur:'AED',people:['نورهان','الزوج'],opening:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ على الجهاز')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ على الجهاز')}try{window.FBSync&&FBSync()}catch(e){}};
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const now=new Date();let cy=now.getFullYear(),cm=now.getMonth(),tab='home',filt='all',q='',typ='exp',selCat=CATS[0][1];
 const ym=(y,m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -236,7 +239,7 @@ window.shareRep=()=>{const r=report(cy,cm);const txt=`📊 تقرير ${MN[cm]} 
   if(navigator.share){navigator.share({text:txt}).catch(()=>{})}else{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}};
 /* ---------- more ---------- */
 function more(){
-  return `<div class="card"><h2>🎯 ميزانية كل بند (شهرياً)</h2>`+CATS.map(c=>`<div class="row"><div class="ic">${c[0]}</div><div class="tx"><b>${c[1]}</b></div><input style="width:104px;text-align:center" type="number" inputmode="decimal" value="${S.budgets[c[1]]||''}" placeholder="0" onchange="setB('${c[1]}',this.value)"></div>`).join('')+`</div>
+  return famCard()+`<div class="card"><h2>🎯 ميزانية كل بند (شهرياً)</h2>`+CATS.map(c=>`<div class="row"><div class="ic">${c[0]}</div><div class="tx"><b>${c[1]}</b></div><input style="width:104px;text-align:center" type="number" inputmode="decimal" value="${S.budgets[c[1]]||''}" placeholder="0" onchange="setB('${c[1]}',this.value)"></div>`).join('')+`</div>
   <div class="card"><h2>🧾 فواتير ثابتة (إيجار، كهرباء، إنترنت…)</h2>`+(S.bills.length?S.bills.map(b=>`<div class="row"><div class="ic">${ICON[b.c]||'🧾'}</div><div class="tx"><b>${esc(b.n)}</b><small>يوم ${b.day} · ${fmt(b.a)}</small></div><button class="btn s btn d" onclick="delBill('${b.id}')">حذف</button></div>`).join(''):'<div class="empty">لسه ما أضفتيش فواتير</div>')+
   `<label>الاسم</label><input id="bn2"><div class="grid"><div><label>المبلغ</label><input id="ba" type="number" inputmode="decimal"></div><div><label>يوم الدفع</label><input id="bd" type="number" min="1" max="28" value="1"></div></div><label>البند</label><select id="bc">${CATS.map(c=>`<option>${c[1]}</option>`).join('')}</select><button class="btn" onclick="addBill()">إضافة فاتورة ثابتة</button></div>
   <div class="card"><h2>🐷 أهداف الحوش</h2>`+(S.goals.length?S.goals.map((g,i)=>`<div class="row"><div class="tx"><b>${esc(g.n)}</b><small>${fmt(g.saved)} من ${fmt(g.target)}</small></div><input style="width:90px" type="number" inputmode="decimal" placeholder="+ ضيفي" onchange="addToGoal(${i},this.value)"><button class="btn s btn d" onclick="delGoal(${i})">حذف</button></div>`).join(''):'<div class="empty">مثلاً: سفرية، طوارئ، مدرسة</div>')+
@@ -244,7 +247,7 @@ function more(){
   <div class="card"><h2>⚙️ إعدادات</h2><label>الرصيد الافتتاحي (اللي معاكم دلوقتي بالدرهم)</label><input type="number" inputmode="decimal" value="${S.opening||''}" onchange="S.opening=parseFloat(this.value)||0;save();toast('اتحفظ ✓');countUp($('#bn'),total())">
   <label>سعر الدرهم بالجنيه (للتحويلات)</label><input type="number" inputmode="decimal" value="${S.rate}" onchange="S.rate=parseFloat(this.value)||13;save();toast('اتحفظ ✓')">
   <div class="grid"><div><label>اسم أول شخص</label><input value="${esc(S.people[0])}" onchange="S.people[0]=this.value||'أنا';save()"></div><div><label>اسم تاني شخص</label><input value="${esc(S.people[1])}" onchange="S.people[1]=this.value||'الزوج';save()"></div></div></div>
-  <div class="card"><h2>💾 نسخة احتياطية</h2><div class="k">الأرقام محفوظة على الموبايل ده بس. انسخي النسخة وابعتيها لنفسك، أو الصقي نسخة جاية من الموبايل التاني.</div>
+  <div class="card"><h2>💾 نسخة احتياطية</h2><div class="k">الأرقام محفوظة على الموبايل، ولو فعّلتي حساب العيلة بتتزامن بين الموبايلين. النسخة دي زيادة أمان لأي طارئ.</div>
   <textarea id="bk" rows="4" style="margin-top:8px;direction:ltr"></textarea>
   <div class="grid" style="margin-top:10px"><button class="btn s" onclick="exp()">إظهار ونسخ</button><button class="btn s" onclick="imp()">استرجاع من النص</button></div></div>`;
 }
@@ -294,4 +297,129 @@ window.exp=()=>{$('#bk').value=JSON.stringify(S);$('#bk').select();try{navigator
 window.imp=()=>{try{const o=JSON.parse($('#bk').value);if(!Array.isArray(o.tx))throw 0;if(!confirm('ده هيستبدل الأرقام اللي على الموبايل ده. متأكدة؟'))return;S=Object.assign({},DEF,o);save();toast('اتسترجعت ✓');render()}catch(e){toast('النص مش صحيح')}};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
+</script>
+<script>
+/* ===== Family sync (Firebase, free Spark plan) ===== */
+(function(){
+const CFG={apiKey:"AIzaSyCdM4Bxqe-vUEefJBpGlJIG9mYXXm8_OkQ",authDomain:"masrouf-family.firebaseapp.com",projectId:"masrouf-family",storageBucket:"masrouf-family.firebasestorage.app",messagingSenderId:"1026057856857",appId:"1:1026057856857:web:7f6ba25d582e8f23854e48"};
+const SK='masrouf.sync.v1';
+const FB={ok:false,user:null,fam:null,code:null,unsub:null,status:''};
+window.FB=FB;
+let shadow={};
+try{const x=JSON.parse(localStorage.getItem(SK)||'{}');shadow=x.shadow||{}}catch(e){}
+const saveSync=()=>{try{localStorage.setItem(SK,JSON.stringify({fam:FB.fam,shadow}))}catch(e){}};
+const hash=t=>JSON.stringify([t.t,t.a,t.d,t.w,t.n,t.c,t.egp,t.bill]);
+const clean=t=>{const o={u:Date.now(),by:FB.user?FB.user.uid:''};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(t[k]!==undefined&&t[k]!==''&&t[k]!==null)o[k]=t[k]});return o};
+function setStatus(s){FB.status=s;const el=document.querySelector('#famstat');if(el)el.textContent=s}
+let timer=null;
+window.FBSync=()=>{if(!FB.ok||!FB.fam)return;clearTimeout(timer);timer=setTimeout(push,800)};
+async function push(){
+  if(!FB.ok||!FB.fam||!FB.user)return;
+  const col=FB.db.collection('families').doc(FB.fam).collection('entries');
+  const cur={};S.tx.forEach(t=>cur[t.id]=hash(t));
+  const ops=[];
+  for(const id in cur){if(shadow[id]!==cur[id]){const t=S.tx.find(x=>x.id===id);if(t)ops.push(['set',id,clean(t),cur[id]])}}
+  for(const id in shadow){if(!(id in cur))ops.push(['del',id])}
+  if(!ops.length)return;
+  try{
+    for(let i=0;i<ops.length;i+=400){
+      const b=FB.db.batch(),part=ops.slice(i,i+400);
+      part.forEach(o=>{if(o[0]==='set')b.set(col.doc(o[1]),o[2]);else b.delete(col.doc(o[1]))});
+      await b.commit();
+      part.forEach(o=>{if(o[0]==='set')shadow[o[1]]=o[3];else delete shadow[o[1]]});
+    }
+    saveSync();setStatus('☁️ متزامن');
+  }catch(e){setStatus('☁️ هتتزامن لما النت يرجع')}
+}
+function connect(fid){
+  FB.fam=fid;saveSync();
+  const col=FB.db.collection('families').doc(fid).collection('entries');
+  if(FB.unsub)FB.unsub();
+  FB.unsub=col.onSnapshot(snap=>{
+    let changed=false;
+    snap.docChanges().forEach(ch=>{
+      const d=ch.doc.data(),id=ch.doc.id;
+      if(ch.type==='removed'){const i=S.tx.findIndex(t=>t.id===id);if(i>=0){S.tx.splice(i,1);changed=true}delete shadow[id]}
+      else{
+        const h=hash(d),i=S.tx.findIndex(t=>t.id===id);
+        if(i>=0&&shadow[id]!==undefined&&hash(S.tx[i])===h)return;
+        const rec={id};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(d[k]!==undefined)rec[k]=d[k]});
+        if(i>=0)S.tx[i]=rec;else S.tx.push(rec);
+        shadow[id]=h;changed=true;
+      }
+    });
+    if(changed){save();render()}
+    setStatus('☁️ متزامن');
+    push();
+  },()=>setStatus('☁️ هتتزامن لما النت يرجع'));
+}
+window.famSignIn=async()=>{
+  if(!FB.ok){toast('مفيش نت دلوقتي — جربي لما النت يشتغل');return}
+  const p=new firebase.auth.GoogleAuthProvider();
+  try{await FB.auth.signInWithPopup(p)}catch(e){try{await FB.auth.signInWithRedirect(p)}catch(e2){toast('تعذر تسجيل الدخول')}}
+};
+window.famOut=async()=>{if(!confirm('تسجيل الخروج؟ الأرقام هتفضل على الموبايل ده.'))return;if(FB.unsub){FB.unsub();FB.unsub=null}FB.fam=null;FB.code=null;saveSync();try{await FB.auth.signOut()}catch(e){}render()};
+window.famCreate=async()=>{
+  if(!FB.user)return;
+  const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  for(let tries=0;tries<5;tries++){
+    let code='';for(let i=0;i<6;i++)code+=CH[Math.floor(Math.random()*CH.length)];
+    try{
+      const inv=FB.db.collection('invites').doc(code);
+      const ex=await inv.get();if(ex.exists)continue;
+      const ref=FB.db.collection('families').doc();
+      await ref.set({name:'عيلتنا',members:[FB.user.uid],code:code,created:Date.now()});
+      await inv.set({family:ref.id});
+      FB.code=code;connect(ref.id);toast('اتعملت العيلة ✓');render();return;
+    }catch(e){}
+  }
+  toast('حصلت مشكلة — جربي تاني');
+};
+window.famJoin=async()=>{
+  if(!FB.user)return;
+  const el=document.querySelector('#famcode');
+  const code=(el?el.value:'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(code.length<4){toast('اكتبي الكود');return}
+  try{
+    const inv=await FB.db.collection('invites').doc(code).get();
+    if(!inv.exists){toast('الكود ده مش صح');return}
+    const fid=inv.data().family;
+    await FB.db.collection('families').doc(fid).update({members:firebase.firestore.FieldValue.arrayUnion(FB.user.uid)});
+    FB.code=code;connect(fid);toast('اتضفتي للعيلة ✓');render();
+  }catch(e){toast('حصلت مشكلة — جربي تاني')}
+};
+window.famCopy=()=>{try{navigator.clipboard.writeText(FB.code||'').then(()=>toast('اتنسخ الكود ✓'))}catch(e){}};
+window.famCard=function(){
+  let inner;
+  if(!FB.ok)inner='<div class="k">مشاركة العيلة محتاجة نت. أول ما النت يشتغل هتتفعّل لوحدها.</div>';
+  else if(!FB.user)inner='<div class="k">سجّلي دخولك بحساب جوجل عشان مصروف البيت يتشارك بين موبايلك وموبايل جوزك، ويفضل محفوظ حتى لو الموبايل اتفرمت.</div><button class="btn" style="margin-top:10px" onclick="famSignIn()">تسجيل الدخول بجوجل</button>';
+  else if(!FB.fam)inner='<div class="k">أهلاً '+esc(FB.user.displayName||'')+' 👋 لو أول مرة: اعملي عيلة جديدة وابعتي الكود لجوزك. لو هو عملها: دخلي بالكود.</div><button class="btn" style="margin-top:10px" onclick="famCreate()">👨‍👩‍👧 إنشاء عيلة جديدة</button><label style="margin-top:12px">عندي كود دعوة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>';
+  else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعتيه لجوزك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>';
+  return '<div class="card"><h2>👨‍👩‍👧 حساب العيلة</h2>'+inner+'</div>';
+};
+(async function boot(){
+  if(typeof firebase==='undefined')return;
+  try{
+    firebase.initializeApp(CFG);
+    FB.auth=firebase.auth();
+    try{await firebase.firestore().enablePersistence({synchronizeTabs:true})}catch(e){}
+    FB.db=firebase.firestore();
+    FB.ok=true;
+    try{await FB.auth.getRedirectResult()}catch(e){}
+    FB.auth.onAuthStateChanged(async u=>{
+      FB.user=u||null;
+      if(FB.unsub){FB.unsub();FB.unsub=null}
+      FB.fam=null;FB.code=null;
+      if(u){
+        setStatus('☁️ بيجهّز العيلة…');
+        try{
+          const q=await FB.db.collection('families').where('members','array-contains',u.uid).limit(1).get();
+          if(!q.empty){FB.code=q.docs[0].data().code||null;connect(q.docs[0].id)}
+        }catch(e){setStatus('☁️ تعذر تحميل العيلة')}
+      }
+      if(tab==='more')render();
+    });
+  }catch(e){}
+})();
+})();
 </script></body></html>
