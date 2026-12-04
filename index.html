@@ -305,9 +305,9 @@ const CFG={apiKey:"AIzaSyCdM4Bxqe-vUEefJBpGlJIG9mYXXm8_OkQ",authDomain:"masrouf-
 const SK='masrouf.sync.v1';
 const FB={ok:false,user:null,fam:null,code:null,unsub:null,status:''};
 window.FB=FB;
-let shadow={};
-try{const x=JSON.parse(localStorage.getItem(SK)||'{}');shadow=x.shadow||{}}catch(e){}
-const saveSync=()=>{try{localStorage.setItem(SK,JSON.stringify({fam:FB.fam,shadow}))}catch(e){}};
+let shadow={},cache={};
+try{const x=JSON.parse(localStorage.getItem(SK)||'{}');shadow=x.shadow||{};cache=x}catch(e){}
+const saveSync=()=>{try{if(FB.fam){cache.fam=FB.fam;cache.code=FB.code;cache.uid=FB.user?FB.user.uid:cache.uid}localStorage.setItem(SK,JSON.stringify({fam:cache.fam||null,code:cache.code||null,uid:cache.uid||null,shadow}))}catch(e){}};
 const hash=t=>JSON.stringify([t.t,t.a,t.d,t.w,t.n,t.c,t.egp,t.bill]);
 const clean=t=>{const o={u:Date.now(),by:FB.user?FB.user.uid:''};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(t[k]!==undefined&&t[k]!==''&&t[k]!==null)o[k]=t[k]});return o};
 function setStatus(s){FB.status=s;const el=document.querySelector('#famstat');if(el)el.textContent=s}
@@ -332,7 +332,7 @@ async function push(){
   }catch(e){setStatus('☁️ هتتزامن لما النت يرجع')}
 }
 function connect(fid){
-  FB.fam=fid;saveSync();
+  FB.fam=fid;saveSync();if(!FB.code)FB.db.collection('families').doc(fid).get().then(d=>{if(d.exists&&d.data().code){FB.code=d.data().code;saveSync();if(tab==='more')render()}}).catch(()=>{});
   const col=FB.db.collection('families').doc(fid).collection('entries');
   if(FB.unsub)FB.unsub();
   FB.unsub=col.onSnapshot(snap=>{
@@ -358,9 +358,11 @@ window.famSignIn=async()=>{
   const p=new firebase.auth.GoogleAuthProvider();
   try{await FB.auth.signInWithPopup(p)}catch(e){try{await FB.auth.signInWithRedirect(p)}catch(e2){toast('تعذر تسجيل الدخول')}}
 };
-window.famOut=async()=>{if(!confirm('تسجيل الخروج؟ الأرقام هتفضل على الموبايل ده.'))return;if(FB.unsub){FB.unsub();FB.unsub=null}FB.fam=null;FB.code=null;saveSync();try{await FB.auth.signOut()}catch(e){}render()};
+window.famOut=async()=>{if(!confirm('تسجيل الخروج؟ الأرقام هتفضل على الموبايل ده.'))return;if(FB.unsub){FB.unsub();FB.unsub=null}FB.fam=null;FB.code=null;cache={};FB.out=1;saveSync();FB.out=0;try{await FB.auth.signOut()}catch(e){}render()};
 window.famCreate=async()=>{
   if(!FB.user)return;
+  if(FB.fam){render();return}
+  try{if(await findFam(true)){toast('لقيت عيلتك ✓');render();return}}catch(e){toast('مفيش اتصال — جربي تاني');return}
   const CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   for(let tries=0;tries<5;tries++){
     let code='';for(let i=0;i<6;i++)code+=CH[Math.floor(Math.random()*CH.length)];
@@ -388,11 +390,23 @@ window.famJoin=async()=>{
     FB.code=code;connect(fid);toast('اتضفتي للعيلة ✓');render();
   }catch(e){toast('حصلت مشكلة — جربي تاني')}
 };
+async function findFam(server){
+  const u=FB.user;if(!u)return false;
+  const q=await FB.db.collection('families').where('members','array-contains',u.uid).get(server?{source:'server'}:undefined);
+  if(q.empty)return false;
+  const ds=q.docs.slice().sort((a,b)=>(a.data().created||0)-(b.data().created||0));
+  const d=ds[0];
+  FB.code=d.data().code||FB.code||null;
+  if(FB.fam!==d.id)connect(d.id);else saveSync();
+  return true;
+}
+window.famRetry=async()=>{FB.lookup='loading';render();try{FB.lookup=(await findFam(true))?'ok':'none'}catch(e){FB.lookup='error'}render()};
 window.famCopy=()=>{try{navigator.clipboard.writeText(FB.code||'').then(()=>toast('اتنسخ الكود ✓'))}catch(e){}};
 window.famCard=function(){
   let inner;
   if(!FB.ok)inner='<div class="k">مشاركة العيلة محتاجة نت. أول ما النت يشتغل هتتفعّل لوحدها.</div>';
   else if(!FB.user)inner='<div class="k">سجّلي دخولك بحساب جوجل عشان مصروف البيت يتشارك بين موبايلك وموبايل جوزك، ويفضل محفوظ حتى لو الموبايل اتفرمت.</div><button class="btn" style="margin-top:10px" onclick="famSignIn()">تسجيل الدخول بجوجل</button>';
+  else if(!FB.fam&&FB.lookup!=='none')inner=FB.lookup==='error'?'<div class="k">مش قادرة أوصل لعيلتك دلوقتي (النت ضعيف). عيلتك محفوظة — جربي تاني.</div><button class="btn" style="margin-top:10px" onclick="famRetry()">إعادة المحاولة</button>':'<div class="k">⏳ بدور على عيلتك…</div>';
   else if(!FB.fam)inner='<div class="k">أهلاً '+esc(FB.user.displayName||'')+' 👋 لو أول مرة: اعملي عيلة جديدة وابعتي الكود لجوزك. لو هو عملها: دخلي بالكود.</div><button class="btn" style="margin-top:10px" onclick="famCreate()">👨‍👩‍👧 إنشاء عيلة جديدة</button><label style="margin-top:12px">عندي كود دعوة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>';
   else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعتيه لجوزك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>';
   return '<div class="card"><h2>👨‍👩‍👧 حساب العيلة</h2>'+inner+'</div>';
@@ -409,14 +423,13 @@ window.famCard=function(){
     FB.auth.onAuthStateChanged(async u=>{
       FB.user=u||null;
       if(FB.unsub){FB.unsub();FB.unsub=null}
-      FB.fam=null;FB.code=null;
+      FB.fam=null;FB.code=null;FB.lookup='loading';
       if(u){
         setStatus('☁️ بيجهّز العيلة…');
-        try{
-          const q=await FB.db.collection('families').where('members','array-contains',u.uid).limit(1).get();
-          if(!q.empty){FB.code=q.docs[0].data().code||null;connect(q.docs[0].id)}
-        }catch(e){setStatus('☁️ تعذر تحميل العيلة')}
-      }
+        if(cache.uid===u.uid&&cache.fam){FB.code=cache.code||null;connect(cache.fam);FB.lookup='ok'}
+        if(tab==='more')render();
+        try{FB.lookup=(await findFam(true))?'ok':(FB.fam?'ok':'none')}catch(e){FB.lookup=FB.fam?'ok':'error';setStatus('☁️ هتتزامن لما النت يرجع')}
+      }else FB.lookup='none';
       if(tab==='more')render();
     });
   }catch(e){}
