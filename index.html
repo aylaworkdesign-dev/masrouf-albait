@@ -390,8 +390,8 @@ window.famJoin=async()=>{
     if(!inv.exists){toast('الكود ده مش صح');return}
     const fid=inv.data().family;
     await FB.db.collection('families').doc(fid).update({members:firebase.firestore.FieldValue.arrayUnion(FB.user.uid)});
-    FB.code=code;connect(fid);toast('اتضفتي للعيلة ✓');render();
-  }catch(e){toast('حصلت مشكلة — جربي تاني')}
+    FB.code=code;FB.lookup='ok';connect(fid);toast('اتضفتي للعيلة ✓');render();
+  }catch(e){toast('مشكلة: '+((e&&(e.code||e.message))||'؟'))}
 };
 async function findFam(server){
   const u=FB.user;if(!u)return false;
@@ -426,13 +426,13 @@ window.famMerge=async()=>{
     toast('اتنسخ '+cnt+' مصروف ✓');setTimeout(()=>{try{findFam(true).then(()=>render())}catch(e){}},500);
   }catch(e){toast('حصلت مشكلة في النسخ')}
 };
-window.famRetry=async()=>{FB.lookup='loading';render();try{FB.lookup=(await findFam(true))?'ok':'none'}catch(e){FB.lookup='error'}render()};
+window.famRetry=async()=>{FB.lookup='loading';FB.err='';render();try{FB.lookup=(await findFam(true))?'ok':'none'}catch(e){FB.err=(e&&(e.code||e.message))||'unknown';FB.lookup='error'}render()};
 window.famCopy=()=>{try{navigator.clipboard.writeText(FB.code||'').then(()=>toast('اتنسخ الكود ✓'))}catch(e){}};
 window.famCard=function(){
   let inner;
   if(!FB.ok)inner='<div class="k">مشاركة العيلة محتاجة نت. أول ما النت يشتغل هتتفعّل لوحدها.</div>';
   else if(!FB.user)inner='<div class="k">سجّلي دخولك بحساب جوجل عشان مصروف البيت يتشارك بين موبايلك وموبايل جوزك، ويفضل محفوظ حتى لو الموبايل اتفرمت.</div><button class="btn" style="margin-top:10px" onclick="famSignIn()">تسجيل الدخول بجوجل</button>';
-  else if(!FB.fam&&FB.lookup!=='none')inner=FB.lookup==='error'?'<div class="k">مش قادرة أوصل لعيلتك دلوقتي (النت ضعيف). عيلتك محفوظة — جربي تاني.</div><button class="btn" style="margin-top:10px" onclick="famRetry()">إعادة المحاولة</button>':'<div class="k">⏳ بدور على عيلتك…</div>';
+  else if(!FB.fam&&FB.lookup!=='none')inner=FB.lookup==='error'?'<div class="k">'+(FB.err==='permission-denied'?'مفيش صلاحية لقراءة العيلة (إعدادات الأمان). ':(FB.err==='unavailable'||/offline|network/i.test(FB.err||'')?'النت مش واصل للسيرفر. ':'حصلت مشكلة. '))+'عيلتك محفوظة.</div><div class="k" style="direction:ltr;text-align:left;font-size:12px;opacity:.7">'+esc(FB.err||'')+'</div><button class="btn" style="margin-top:10px" onclick="famRetry()">إعادة المحاولة</button><label style="margin-top:12px">أو ادخلي بكود العيلة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>':'<div class="k">⏳ بدور على عيلتك…</div>';
   else if(!FB.fam)inner='<div class="k">أهلاً '+esc(FB.user.displayName||'')+' 👋 لو أول مرة: اعملي عيلة جديدة وابعتي الكود لجوزك. لو هو عملها: دخلي بالكود.</div><button class="btn" style="margin-top:10px" onclick="famCreate()">👨‍👩‍👧 إنشاء عيلة جديدة</button><label style="margin-top:12px">عندي كود دعوة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>';
   else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعتيه لجوزك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>'+(FB.all&&FB.all.length>1?'<div class="k" style="margin-top:8px">لقينا عيلة تانية على حسابك.</div><button class="btn s" onclick="famMerge()">نسخ مصاريف العيلة التانية هنا</button>':'');
   return '<div class="card"><h2>👨‍👩‍👧 حساب العيلة</h2>'+inner+'</div>';
@@ -454,7 +454,7 @@ window.famCard=function(){
         setStatus('☁️ بيجهّز العيلة…');
         if(cache.uid===u.uid&&cache.fam){FB.code=cache.code||null;connect(cache.fam);FB.lookup='ok'}
         if(tab==='more')render();
-        try{FB.lookup=(await findFam(true))?'ok':(FB.fam?'ok':'none')}catch(e){FB.lookup=FB.fam?'ok':'error';setStatus('☁️ هتتزامن لما النت يرجع')}
+        try{FB.err='';FB.lookup=(await findFam(true))?'ok':(FB.fam?'ok':'none')}catch(e){FB.err=(e&&(e.code||e.message))||'unknown';console.warn('famlookup',e);FB.lookup=FB.fam?'ok':'error';setStatus('☁️ '+FB.err)}
       }else FB.lookup='none';
       if(tab==='more')render();
     });
