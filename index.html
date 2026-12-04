@@ -93,11 +93,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--vm)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const KEY='masrouf.v1';
-const CATS=[['🛒','بقالة وأكل'],['🏠','إيجار'],['💡','كهرباء ومياه'],['📶','إنترنت وموبايل'],['🎓','مدرسة وحضانة'],['🚗','مواصلات وبنزين'],['🍽️','مطاعم وخروج'],['👗','ملابس'],['💊','صحة'],['🎁','أخرى']];
-const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B','#A28DCD','#C25DA6','#9A9AA8'];
-const ICON=Object.fromEntries(CATS.map(c=>[c[1],c[0]]));
+const CATS=[['🛒','بقالة وأكل'],['🏠','إيجار'],['🎓','مدرسة وحضانة'],['🚗','عربية وبنزين'],['🍽️','مطاعم وخروج'],['👗','ملابس'],['💊','صحة'],['🤝','جمعية'],['👩','مصاريف نورا'],['👨','مصاريف عمرو'],['👧','مصاريف دارين'],['🎁','أخرى']];
+const OLDCATS=[['💡','كهرباء ومياه'],['📶','إنترنت وموبايل']];
+const ren=c=>c==='مواصلات وبنزين'?'عربية وبنزين':c;
+const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B','#A28DCD','#C25DA6','#9A9AA8','#4F3866','#C9892A','#7A5C93','#D4A5E8','#F2C46B'];
+const ICON=Object.fromEntries(CATS.concat(OLDCATS).map(c=>[c[1],c[0]]));
 const DEF={cur:'AED',people:['نورهان','الزوج'],opening:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
+try{(S.tx||[]).forEach(t=>{if(t.c)t.c=ren(t.c)});(S.bills||[]).forEach(b=>{if(b.c)b.c=ren(b.c)});if(S.budgets&&S.budgets['مواصلات وبنزين']!==undefined){S.budgets['عربية وبنزين']=S.budgets['عربية وبنزين']||S.budgets['مواصلات وبنزين'];delete S.budgets['مواصلات وبنزين']}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ على الجهاز')}try{window.FBSync&&FBSync()}catch(e){}};
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const now=new Date();let cy=now.getFullYear(),cm=now.getMonth(),tab='home',filt='all',q='',typ='exp',selCat=CATS[0][1];
@@ -176,7 +179,7 @@ window.openAdd=()=>{buzz();
   <input class="amt" id="am" type="number" inputmode="decimal" placeholder="0" style="margin-top:14px" min="0" step="any">
   <div class="k" style="text-align:center;margin-top:4px">درهم</div>
   <div id="egw" style="display:none"><label>بالجنيه المصري (اختياري)</label><input id="eg" type="number" inputmode="decimal" step="any"></div>
-  <div id="cw"><label>البند</label><div class="cats">${CATS.map(c=>`<button data-c="${c[1]}"><span>${c[0]}</span>${c[1].split(' ')[0]}</button>`).join('')}</div></div>
+  <div id="cw"><label>البند</label><div class="cats">${CATS.map(c=>`<button data-c="${c[1]}"><span>${c[0]}</span>${c[1].startsWith('مصاريف')?c[1].replace('مصاريف ',''):c[1].split(' ')[0]}</button>`).join('')}</div></div>
   <div class="grid"><div><label>التاريخ</label><input id="dt" type="date" value="${today()}"></div><div><label>مين سجّل</label><select id="who">${S.people.map(p=>`<option>${esc(p)}</option>`).join('')}</select></div></div>
   <label>ملاحظة (اختياري)</label><input id="nt" placeholder="مثلاً: كارفور">
   ${recent.length?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${recent.map(n=>`<button class="btn s" onclick="document.getElementById('nt').value=this.textContent">${esc(n)}</button>`).join('')}</div>`:''}
@@ -343,7 +346,7 @@ function connect(fid){
       else{
         const h=hash(d),i=S.tx.findIndex(t=>t.id===id);
         if(i>=0&&shadow[id]!==undefined&&hash(S.tx[i])===h)return;
-        const rec={id};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(d[k]!==undefined)rec[k]=d[k]});
+        const rec={id};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(d[k]!==undefined)rec[k]=d[k]});if(rec.c)rec.c=ren(rec.c);
         if(i>=0)S.tx[i]=rec;else S.tx.push(rec);
         shadow[id]=h;changed=true;
       }
@@ -393,13 +396,36 @@ window.famJoin=async()=>{
 async function findFam(server){
   const u=FB.user;if(!u)return false;
   const q=await FB.db.collection('families').where('members','array-contains',u.uid).get(server?{source:'server'}:undefined);
-  if(q.empty)return false;
-  const ds=q.docs.slice().sort((a,b)=>(a.data().created||0)-(b.data().created||0));
-  const d=ds[0];
-  FB.code=d.data().code||FB.code||null;
-  if(FB.fam!==d.id)connect(d.id);else saveSync();
+  if(q.empty){FB.all=[];return false}
+  const info=[];
+  for(const d of q.docs){
+    let n=0;try{n=(await d.ref.collection('entries').get(server?{source:'server'}:undefined)).size}catch(e){}
+    const x=d.data();info.push({id:d.id,code:x.code||null,n,m:(x.members||[]).length,c:x.created||0});
+  }
+  info.sort((a,b)=>(b.n-a.n)||(b.m-a.m)||(a.c-b.c));
+  FB.all=info;
+  const best=info[0];
+  FB.code=best.code||FB.code||null;
+  if(FB.fam!==best.id)connect(best.id);else saveSync();
   return true;
 }
+window.famMerge=async()=>{
+  if(!FB.user||!FB.all||FB.all.length<2)return;
+  if(!confirm('نسخ المصاريف من العيلات التانية لعيلتك الحالية؟ (نسخ بس، مفيش حاجة هتتمسح)'))return;
+  const T=FB.all.slice().sort((a,b)=>(b.m-a.m)||(a.c-b.c))[0];
+  const tgt=FB.db.collection('families').doc(T.id).collection('entries');
+  try{
+    let cnt=0;
+    for(const f of FB.all){if(f.id===T.id)continue;
+      const snap=await FB.db.collection('families').doc(f.id).collection('entries').get({source:'server'});
+      const have=new Set((await tgt.get({source:'server'})).docs.map(d=>d.id));
+      const docs=snap.docs.filter(d=>!have.has(d.id));
+      for(let i=0;i<docs.length;i+=400){const bt=FB.db.batch();docs.slice(i,i+400).forEach(d=>bt.set(tgt.doc(d.id),d.data()));await bt.commit()}
+      cnt+=docs.length;
+    }
+    toast('اتنسخ '+cnt+' مصروف ✓');setTimeout(()=>{try{findFam(true).then(()=>render())}catch(e){}},500);
+  }catch(e){toast('حصلت مشكلة في النسخ')}
+};
 window.famRetry=async()=>{FB.lookup='loading';render();try{FB.lookup=(await findFam(true))?'ok':'none'}catch(e){FB.lookup='error'}render()};
 window.famCopy=()=>{try{navigator.clipboard.writeText(FB.code||'').then(()=>toast('اتنسخ الكود ✓'))}catch(e){}};
 window.famCard=function(){
@@ -408,7 +434,7 @@ window.famCard=function(){
   else if(!FB.user)inner='<div class="k">سجّلي دخولك بحساب جوجل عشان مصروف البيت يتشارك بين موبايلك وموبايل جوزك، ويفضل محفوظ حتى لو الموبايل اتفرمت.</div><button class="btn" style="margin-top:10px" onclick="famSignIn()">تسجيل الدخول بجوجل</button>';
   else if(!FB.fam&&FB.lookup!=='none')inner=FB.lookup==='error'?'<div class="k">مش قادرة أوصل لعيلتك دلوقتي (النت ضعيف). عيلتك محفوظة — جربي تاني.</div><button class="btn" style="margin-top:10px" onclick="famRetry()">إعادة المحاولة</button>':'<div class="k">⏳ بدور على عيلتك…</div>';
   else if(!FB.fam)inner='<div class="k">أهلاً '+esc(FB.user.displayName||'')+' 👋 لو أول مرة: اعملي عيلة جديدة وابعتي الكود لجوزك. لو هو عملها: دخلي بالكود.</div><button class="btn" style="margin-top:10px" onclick="famCreate()">👨‍👩‍👧 إنشاء عيلة جديدة</button><label style="margin-top:12px">عندي كود دعوة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>';
-  else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعتيه لجوزك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>';
+  else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعتيه لجوزك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>'+(FB.all&&FB.all.length>1?'<div class="k" style="margin-top:8px">لقينا عيلة تانية على حسابك.</div><button class="btn s" onclick="famMerge()">نسخ مصاريف العيلة التانية هنا</button>':'');
   return '<div class="card"><h2>👨‍👩‍👧 حساب العيلة</h2>'+inner+'</div>';
 };
 (async function boot(){
