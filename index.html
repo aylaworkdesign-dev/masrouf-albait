@@ -164,8 +164,9 @@ function list(){
   if(filt!=='all')L=L.filter(t=>t.t===filt);
   if(q)L=L.filter(t=>((t.n||'')+(t.c||'')+(t.w||'')).includes(q));
   const lab={exp:'مصروف',inc:'دخل',tr:'تحويل لمصر'};
-  return `<div class="card"><input id="sq" placeholder="🔍 دوّري على مصروف…" value="${esc(q)}" oninput="q=this.value;renderList()"><div class="seg" style="margin-top:10px">${[['all','الكل'],['exp','مصروف'],['inc','دخل'],['tr','تحويل']].map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div></div><div class="card" id="lst">${rows(L,lab)}</div>`;
+  return `<div class="card"><input id="sq" placeholder="🔍 دوّري على مصروف…" value="${esc(q)}" oninput="q=this.value;renderList()"><div class="seg" style="margin-top:10px">${[['all','الكل'],['exp','مصروف'],['inc','دخل'],['tr','تحويل']].map(([k,l])=>`<button class="${filt===k?'on':''}" onclick="filt='${k}';render()">${l}</button>`).join('')}</div></div><div class="card" id="lst">${rows(L,lab)}</div>`+(monthTx(cy,cm).length?`<div class="card"><button class="btn d" style="width:100%" onclick="delMonth()">🗑️ حذف كل عمليات ${MN[cm]} ${cy} (${monthTx(cy,cm).length})</button></div>`:'');
 }
+window.delMonth=()=>{const L=monthTx(cy,cm);if(!L.length)return;if(!confirm('هتحذفي كل عمليات '+MN[cm]+' '+cy+' ('+L.length+' عملية)؟ ده هيتحذف كمان من حساب العيلة وعند جوزك.'))return;if(!confirm('متأكدة؟ مفيش رجوع.'))return;const ids=new Set(L.map(t=>t.id));S.tx=S.tx.filter(t=>!ids.has(t.id));save();buzz();render();toast('اتحذفت ✓')};
 function rows(L,lab){return L.length?L.map(t=>`<div class="row sw"><div class="in" style="display:flex;align-items:center;gap:10px;width:100%" ontouchstart="sS(event)" ontouchend="sE(event,this)"><div class="ic">${t.t==='inc'?'💰':t.t==='tr'?'✈️':ICON[t.c]||'🎁'}</div><div class="tx"><b>${esc(t.c||lab[t.t])}${t.n?' · '+esc(t.n):''}</b><small>${t.d} · ${esc(t.w||'')}${t.egp?' · '+fmt(t.egp)+' جنيه':''}</small></div><b class="${t.t==='inc'?'pos':'neg'}">${t.t==='inc'?'+':'−'}${fmt(t.a)}</b><button class="btn s btn d" onclick="delTx('${t.id}')">حذف</button></div></div>`).join(''):'<div class="empty">🍃 مفيش حاجة هنا</div>'}
 window.renderList=()=>{let L=monthTx(cy,cm).slice().sort((a,b)=>b.d.localeCompare(a.d));if(filt!=='all')L=L.filter(t=>t.t===filt);if(q)L=L.filter(t=>((t.n||'')+(t.c||'')+(t.w||'')).includes(q));$('#lst').innerHTML=rows(L,{exp:'مصروف',inc:'دخل',tr:'تحويل لمصر'})};
 window.sS=e=>{};window.sE=()=>{};
@@ -345,6 +346,7 @@ function connect(fid){
       if(ch.type==='removed'){const i=S.tx.findIndex(t=>t.id===id);if(i>=0){S.tx.splice(i,1);changed=true}delete shadow[id]}
       else{
         const h=hash(d),i=S.tx.findIndex(t=>t.id===id);
+        if(i<0&&shadow[id]!==undefined&&shadow[id]===h)return;
         if(i>=0&&shadow[id]!==undefined&&hash(S.tx[i])===h)return;
         const rec={id};['t','a','d','w','n','c','egp','bill'].forEach(k=>{if(d[k]!==undefined)rec[k]=d[k]});if(rec.c)rec.c=ren(rec.c);
         if(i>=0)S.tx[i]=rec;else S.tx.push(rec);
