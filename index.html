@@ -336,6 +336,7 @@ async function push(){
   }catch(e){setStatus('☁️ هتتزامن لما النت يرجع')}
 }
 function connect(fid){
+  if(cache.fam&&cache.fam!==fid)shadow={};
   FB.fam=fid;saveSync();if(!FB.code)FB.db.collection('families').doc(fid).get().then(d=>{if(d.exists&&d.data().code){FB.code=d.data().code;saveSync();if(tab==='more')render()}}).catch(()=>{});
   const col=FB.db.collection('families').doc(fid).collection('entries');
   if(FB.unsub)FB.unsub();
@@ -398,7 +399,7 @@ window.famJoin=async()=>{
 async function findFam(server){
   const u=FB.user;if(!u)return false;
   const q=await FB.db.collection('families').where('members','array-contains',u.uid).get(server?{source:'server'}:undefined);
-  if(q.empty){FB.all=[];return false}
+  if(q.empty){FB.all=[];if(FB.fam||cache.fam){if(FB.unsub){FB.unsub();FB.unsub=null}FB.fam=null;FB.code=null;cache={};shadow={};try{localStorage.setItem(SK,JSON.stringify({shadow:{}}))}catch(e){}}return false}
   const info=[];
   for(const d of q.docs){
     let n=0;try{n=(await d.ref.collection('entries').get(server?{source:'server'}:undefined)).size}catch(e){}
