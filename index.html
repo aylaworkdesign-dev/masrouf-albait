@@ -128,7 +128,7 @@ const OLDCATS=[['💡','كهرباء ومياه'],['📶','إنترنت وموب
 const ren=c=>c==='مواصلات وبنزين'?'عربية وبنزين':c;
 const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B','#A28DCD','#C25DA6','#9A9AA8','#4F3866','#C9892A','#7A5C93','#D4A5E8','#F2C46B'];
 let ICON=Object.fromEntries(CATS.concat(OLDCATS).map(c=>[c[1],c[0]]));
-const DEF={cur:'AED',people:['أنا','الشريك'],opening:0,prevSav:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
+const DEF={needs:[],cur:'AED',people:['أنا','الشريك'],opening:0,prevSav:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
 const NEWUSER=(()=>{try{return localStorage.getItem(KEY)===null&&localStorage.getItem('masrouf.sync.v1')===null&&localStorage.getItem('masrouf.setup.v1')===null}catch(e){return false}})();
 window.NEWUSER_FLAG=NEWUSER;window.setupDone=c=>{S.cur=c;save();render()};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
@@ -165,7 +165,7 @@ function render(){
   $('#bg').innerHTML='<span class="num" id="bn">0</span><em>'+CN()+'</em>';countUp($('#bn'),tot);
   $('#bg').style.color=tot<0?'#FFB3A3':'#fff';
   $('#nav').innerHTML=[['home','🏡','الرئيسية'],['list','🧾','السجل'],['fab'],['rep','📈','التقرير'],['more','⚙️','المزيد']].map(([k,i,l])=>k==='fab'?'<button class="fab" onclick="openAdd()" aria-label="إضافة">+</button>':`<button class="t ${tab===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join('');
-  const v=({home,list,rep,more})[tab]();
+  const v=({home,list,rep,more,needs})[tab]();
   $('#app').innerHTML='<div class="view stag">'+v+'</div>';animateBars();
 }
 window.go=k=>{if(k===tab)return;tab=k;buzz();render();scrollTo({top:0})};
@@ -182,6 +182,7 @@ function home(){
   <div class="pill o"><div class="k">الباقي</div><div class="v ${left<0?'':'pos'}">${fmt(left)}</div></div></div>`;
   if(bt){const p=s.exp/bt*100;h+=`<div class="k" style="margin-top:14px">الميزانية ${fmt(bt)} · ${bt-s.exp>=0?'فاضل '+fmt(bt-s.exp):'عدّيت بـ '+fmt(s.exp-bt)}</div><div class="bar"><i class="${p>100?'over':p>80?'w':''}" data-w="${Math.min(100,p)}"></i></div>`}
   h+=`</div>`;
+  {const nn=(S.needs||[]).filter(x=>x.s==='need').length;h+=`<div class="card" onclick="go('needs')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center"><div><h2 style="margin:0">🛍️ ناقصنا</h2><div class="k">${nn?nn+' حاجة لسه ناقصة':'مفيش حاجة ناقصة دلوقتي'}</div></div><span style="background:var(--o);color:#3a2300;border-radius:14px;padding:9px 16px;font-weight:800">افتحي ←</span></div>`}
   h+=`<div class="card" style="background:linear-gradient(135deg,#F3EAFB,#FFF1E6)"><h2>🐷 صندوق التحويش</h2><div class="grid"><div class="pill"><div class="k">حوّشنا الشهر ده</div><div class="v pos">${fmt(s.sv)}</div></div><div class="pill"><div class="k">في فيزا التحويش (الإجمالي)</div><div class="v pos">${fmt(savedAll())}</div></div></div><div class="pill" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="k">رصيد سابق (قبل التطبيق)</div><div class="v pos">${fmt(+S.prevSav||0)}</div></div><button onclick="editPrev()" style="border:0;background:var(--v);color:#fff;border-radius:12px;padding:9px 16px;font-weight:700;font-size:14px">✏️ ${+S.prevSav?'تعديل':'إضافة'}</button></div></div>`;
   const tips=smartTips(L,s,cs,bt);if(tips)h+=tips;
   const ks=Object.keys(cs).sort((a,b)=>cs[b]-cs[a]);
@@ -282,6 +283,30 @@ function rep(){
 }
 window.shareRep=()=>{const r=report(cy,cm);const txt=`📊 تقرير ${MN[cm]} ${cy} - مصروف البيت\n`+r.lines.map(l=>l.replace(/<[^>]+>/g,'')).join('\n');
   if(navigator.share){navigator.share({text:txt}).catch(()=>{})}else{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}};
+
+/* ---------- needs (shopping list) ---------- */
+const NG=[['🧼','مستلزمات البيت'],['🥬','خضار وفاكهة'],['🍞','أكل ومعلبات'],['🧴','عناية شخصية'],['🎁','حاجات تانية']];
+const QA=[['خيار',1],['طماطم',1],['بصل',1],['رز',2],['زيت',2],['لبن',2],['مناديل',0],['سائل غسيل أطباق',0],['شامبو',3]];
+const nid=()=>'n'+Date.now()+Math.floor(Math.random()*1000);
+function needs(){
+  const A=S.needs||[],who=S.people[0];
+  let h=`<div class="card"><h2>🛍️ ناقصنا</h2><div class="k" style="margin-bottom:10px">أي حد يكتب اللي ناقص، والتاني يشتريه.</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">`+QA.map(([n,g])=>`<button onclick="qaAdd('${n}',${g})" style="border:0;background:var(--vl);color:var(--v);border-radius:18px;padding:9px 14px;font-weight:700;font-size:14px">+ ${n}</button>`).join('')+`</div><div style="display:flex;gap:8px"><input id="nn" placeholder="ناقص إيه؟" style="flex:1"><select id="ng" style="width:150px">${NG.map((g,i)=>`<option value="${i}">${g[0]} ${g[1]}</option>`).join('')}</select></div><button onclick="addNeed()" style="width:100%;margin-top:10px;border:0;background:var(--o);color:#3a2300;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ ناقص كذا</button></div>`;
+  NG.forEach((g,gi)=>{const L=A.filter(x=>(+x.g||0)===gi);if(!L.length)return;
+    h+=`<div class="card"><h2>${g[0]} ${g[1]}</h2>`+L.sort((a,b)=>(a.s==='need'?0:1)-(b.s==='need'?0:1)).map(x=>needRow(x)).join('')+`</div>`});
+  if(!A.length)h+=`<div class="empty">🌱 القايمة فاضية. اضغطي على حاجة من فوق أو اكتبي اللي ناقص.</div>`;
+  return h}
+function needRow(x){
+  if(x.s==='need')return `<div class="row"><div class="tx"><b>${esc(x.n)}</b><small>ناقص · أضافه ${esc(x.by||'')}</small></div><div style="display:flex;gap:6px"><button onclick="buyNeed('${x.id}')" style="border:0;background:var(--v);color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">✔️ اشتريته</button><button onclick="delNeed('${x.id}')" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 10px;font-size:14px" aria-label="مسح">🗑️</button></div></div>`;
+  let cmp='';if(x.p){if(x.pp){const d=x.p<x.pp?['#2E8B63','⬇️ أرخص']:x.p>x.pp?['#C9892A','⬆️ أغلى']:['',' = نفس السعر'];cmp=`<small style="${d[0]?'color:'+d[0]+';':''}font-weight:700">دفعنا ${N(x.p)} · المرة اللي فاتت ${N(x.pp)} ${d[1]}</small>`}else cmp=`<small class="k" style="font-weight:700">دفعنا ${N(x.p)}</small>`}
+  return `<div class="row"><div class="tx"><b style="text-decoration:line-through;opacity:.6">${esc(x.n)}</b>${cmp}</div><div style="display:flex;gap:6px"><button onclick="priceNeed('${x.id}')" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px">✏️ السعر</button><button onclick="reNeed('${x.id}')" style="border:0;background:var(--ol);color:#7a4a00;border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px">🔁 ناقص تاني</button></div></div>`}
+const askPrice=m=>{let v=prompt(m,'');if(v===null)return null;v=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'').trim();const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
+window.addNeed=()=>{const n=($('#nn').value||'').trim();if(!n){toast('اكتبي اسم الحاجة');return}putNeed(n,+$('#ng').value||0)};
+window.qaAdd=(n,g)=>putNeed(n,g);
+function putNeed(n,g){S.needs=S.needs||[];const e=S.needs.find(x=>x.n===n);if(e){if(e.s==='need'){toast('هي أصلاً في القايمة');return}e.s='need';e.by=S.people[0]}else S.needs.push({id:nid(),n,g,s:'need',by:S.people[0],p:0,pp:0});save();buzz();toast('اتضافت ✓');render()}
+window.buyNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;const p=askPrice('دفعتي كام في «'+x.n+'»؟ (اختياري: سيبيه فاضل أو اضغطي إلغاء)');x.s='bought';if(p){x.pp=x.p||0;x.p=p}save();buzz();toast('تمام ✓');render()};
+window.priceNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;const p=askPrice('السعر الصح؟');if(p===null)return;if(p)x.p=p;save();render()};
+window.reNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;x.s='need';x.by=S.people[0];save();buzz();render()};
+window.delNeed=id=>{S.needs=S.needs.filter(y=>y.id!==id);save();render()};
 /* ---------- more ---------- */
 function more(){
   return famCard()+`<div class="card"><h2>🗂️ إدارة الفئات</h2><div class="k" style="margin-bottom:6px">امسحي أو عدّلي أو زوّدي الفئات اللي تناسبك.</div>`+S.cats.map((c,i)=>`<div class="row"><div class="ic">${esc(c[0])}</div><div class="tx"><b>${esc(c[1])}</b></div><div style="display:flex;gap:8px"><button onclick="editCat(${i})" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">✏️ تعديل</button><button onclick="delCat(${i})" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">🗑️ حذف</button></div></div>`).join('')+`<button onclick="addCat()" style="width:100%;margin-top:14px;border:0;background:var(--v);color:#fff;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ إضافة فئة جديدة</button></div>
@@ -357,6 +382,29 @@ const SK='masrouf.sync.v1';
 const FB={ok:false,user:null,fam:null,code:null,unsub:null,status:''};
 window.FB=FB;
 let shadow={},cache={};
+const SKN='masrouf.syncn.v1';let shadowN={},shadowNFam=null;
+try{const y=JSON.parse(localStorage.getItem(SKN)||'{}');shadowNFam=y.fam||null;shadowN=y.fam?(y.shadow||{}):{}}catch(e){}
+const saveN=()=>{try{localStorage.setItem(SKN,JSON.stringify({fam:FB.fam,shadow:shadowN}))}catch(e){}};
+const hashN=x=>JSON.stringify([x.n,x.g,x.s,x.by,x.p||0,x.pp||0]);
+const cleanN=x=>({n:x.n,g:+x.g||0,s:x.s,by:x.by||'',p:x.p||0,pp:x.pp||0,u:Date.now()});
+async function pushN(){
+  if(!FB.ok||!FB.fam||!FB.user)return;
+  const col=FB.db.collection('families').doc(FB.fam).collection('needs');
+  const A=S.needs||[],cur={};A.forEach(x=>cur[x.id]=hashN(x));
+  const ops=[];
+  for(const id in cur){if(shadowN[id]!==cur[id]){const x=A.find(y=>y.id===id);if(x)ops.push(['set',id,cleanN(x),cur[id]])}}
+  for(const id in shadowN){if(!(id in cur))ops.push(['del',id])}
+  if(!ops.length)return;
+  try{
+    for(let i=0;i<ops.length;i+=400){
+      const b=FB.db.batch(),part=ops.slice(i,i+400);
+      part.forEach(o=>{if(o[0]==='set')b.set(col.doc(o[1]),o[2]);else b.delete(col.doc(o[1]))});
+      await b.commit();
+      part.forEach(o=>{if(o[0]==='set')shadowN[o[1]]=o[3];else delete shadowN[o[1]]});
+    }
+    saveN();
+  }catch(e){}
+}
 try{const x=JSON.parse(localStorage.getItem(SK)||'{}');shadow=x.shadow||{};cache=x}catch(e){}
 const saveSync=()=>{try{if(FB.fam){cache.fam=FB.fam;cache.code=FB.code;cache.uid=FB.user?FB.user.uid:cache.uid}localStorage.setItem(SK,JSON.stringify({fam:cache.fam||null,code:cache.code||null,uid:cache.uid||null,shadow}))}catch(e){}};
 const hash=t=>JSON.stringify([t.t,t.a,t.d,t.w,t.n,t.c,t.egp,t.bill]);
@@ -365,6 +413,7 @@ function setStatus(s){FB.status=s;const el=document.querySelector('#famstat');if
 let timer=null;
 window.FBSync=()=>{if(!FB.ok||!FB.fam)return;clearTimeout(timer);timer=setTimeout(push,800)};
 async function push(){
+  pushN();
   if(!FB.ok||!FB.fam||!FB.user)return;
   const col=FB.db.collection('families').doc(FB.fam).collection('entries');
   const cur={};S.tx.forEach(t=>cur[t.id]=hash(t));
@@ -384,10 +433,11 @@ async function push(){
 }
 function connect(fid){
   if(cache.fam&&cache.fam!==fid)shadow={};
+  if(shadowNFam&&shadowNFam!==fid)shadowN={};shadowNFam=fid;
   FB.fam=fid;saveSync();if(!FB.code)FB.db.collection('families').doc(fid).get().then(d=>{if(d.exists&&d.data().code){FB.code=d.data().code;saveSync();if(tab==='more')render()}}).catch(()=>{});
   const col=FB.db.collection('families').doc(fid).collection('entries');
   if(FB.unsub)FB.unsub();
-  FB.unsub=col.onSnapshot(snap=>{
+  const u1=col.onSnapshot(snap=>{
     let changed=false;
     snap.docChanges().forEach(ch=>{
       const d=ch.doc.data(),id=ch.doc.id;
@@ -405,6 +455,22 @@ function connect(fid){
     setStatus('☁️ متزامن');
     push();
   },()=>setStatus('☁️ هتتزامن لما النت يرجع'));
+  const ncol=FB.db.collection('families').doc(fid).collection('needs');
+  const u2=ncol.onSnapshot(snap=>{
+    let changed=false;S.needs=S.needs||[];
+    snap.docChanges().forEach(ch=>{
+      const d=ch.doc.data(),id=ch.doc.id;
+      if(ch.type==='removed'){const i=S.needs.findIndex(x=>x.id===id);if(i>=0){S.needs.splice(i,1);changed=true}delete shadowN[id];return}
+      const rec={id,n:d.n,g:+d.g||0,s:d.s,by:d.by||'',p:d.p||0,pp:d.pp||0},h=hashN(rec),i=S.needs.findIndex(x=>x.id===id);
+      if(i<0&&shadowN[id]!==undefined&&shadowN[id]===h)return;
+      if(i>=0&&hashN(S.needs[i])===h){shadowN[id]=h;return}
+      if(i>=0)S.needs[i]=rec;else S.needs.push(rec);
+      shadowN[id]=h;changed=true;
+    });
+    if(changed){save();render()}
+    saveN();pushN();
+  },()=>{});
+  FB.unsub=()=>{u1();u2()};
 }
 window.famSignIn=async()=>{
   if(!FB.ok){toast('مفيش نت دلوقتي — جرّب لما النت يشتغل');return}
