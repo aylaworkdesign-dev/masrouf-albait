@@ -285,28 +285,46 @@ window.shareRep=()=>{const r=report(cy,cm);const txt=`📊 تقرير ${MN[cm]} 
   if(navigator.share){navigator.share({text:txt}).catch(()=>{})}else{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}};
 
 /* ---------- needs (shopping list) ---------- */
-const NG=[['🧼','مستلزمات البيت'],['🥬','خضار وفاكهة'],['🍞','أكل ومعلبات'],['🧴','عناية شخصية'],['🎁','حاجات تانية']];
-const QA=[['خيار',1],['طماطم',1],['بصل',1],['رز',2],['زيت',2],['لبن',2],['مناديل',0],['سائل غسيل أطباق',0],['شامبو',3]];
+const DNG=[['gd1','🥬','خضار'],['gd2','🍎','فاكهة'],['gd3','🍗','لحوم وفراخ'],['gd4','🥛','ألبان وبيض'],['gd5','🍚','أرز ومكرونة وبقوليات'],['gd6','🧊','مجمدات'],['gd7','🥤','مشروبات وسناكس'],['gd8','🧼','منظفات'],['gd9','🧻','ورقيات (مناديل وأكياس)'],['gd10','🧴','عناية شخصية']];
+const OLDG=['gd8','gd1','gd5','gd10',''];
+const gv=v=>typeof v==='number'?(OLDG[v]||''):(v==null?'':String(v));
+const QA=[['خيار','gd1'],['طماطم','gd1'],['بصل','gd1'],['بطاطس','gd1'],['موز','gd2'],['تفاح','gd2'],['برتقال','gd2'],['فراخ','gd3'],['لحمة','gd3'],['لبن','gd4'],['بيض','gd4'],['جبنة','gd4'],['رز','gd5'],['مكرونة','gd5'],['عدس','gd5'],['زيت','gd5'],['خضار مجمد','gd6'],['شاي','gd7'],['عصير','gd7'],['سائل غسيل أطباق','gd8'],['مسحوق غسيل','gd8'],['مناديل','gd9'],['أكياس زبالة','gd9'],['شامبو','gd10'],['معجون أسنان','gd10']];
+let gotN=false;
+const NITEMS=()=>(S.needs||[]).filter(x=>x.s!=='grp');
+const NGRP=()=>(S.needs||[]).filter(x=>x.s==='grp').sort((a,b)=>(a.p||0)-(b.p||0));
+function ensureNG(){S.needs=S.needs||[];S.needs.forEach(x=>{if(x.s!=='grp'&&typeof x.g==='number')x.g=gv(x.g)});
+  if(S.gseed)return;if(FB.ok&&FB.fam&&!gotN)return;
+  if(!S.needs.some(x=>x.s==='grp'))DNG.forEach((d,i)=>S.needs.push({id:d[0],n:d[2],g:'',s:'grp',by:d[1],p:i+1,pp:0}));
+  S.gseed=1}
 const nid=()=>'n'+Date.now()+Math.floor(Math.random()*1000);
 function needs(){
-  const A=S.needs||[],who=S.people[0];
-  let h=`<div class="card"><h2>🛍️ ناقصنا</h2><div class="k" style="margin-bottom:10px">أي حد يكتب اللي ناقص، والتاني يشتريه.</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">`+QA.map(([n,g])=>`<button onclick="qaAdd('${n}',${g})" style="border:0;background:var(--vl);color:var(--v);border-radius:18px;padding:9px 14px;font-weight:700;font-size:14px">+ ${n}</button>`).join('')+`</div><div style="display:flex;gap:8px"><input id="nn" placeholder="ناقص إيه؟" style="flex:1"><select id="ng" style="width:150px">${NG.map((g,i)=>`<option value="${i}">${g[0]} ${g[1]}</option>`).join('')}</select></div><button onclick="addNeed()" style="width:100%;margin-top:10px;border:0;background:var(--o);color:#3a2300;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ ناقص كذا</button></div>`;
-  NG.forEach((g,gi)=>{const L=A.filter(x=>(+x.g||0)===gi);if(!L.length)return;
-    h+=`<div class="card"><h2>${g[0]} ${g[1]}</h2>`+L.sort((a,b)=>(a.s==='need'?0:1)-(b.s==='need'?0:1)).map(x=>needRow(x)).join('')+`</div>`});
+  ensureNG();const A=NITEMS(),G=NGRP(),gids=new Set(G.map(x=>x.id));
+  const chipBtn=([n,g])=>`<button onclick="qaAdd(decodeURIComponent('${encodeURIComponent(n).replace(/'/g,'%27')}'),'${g}')" style="border:0;background:var(--vl);color:var(--v);border-radius:18px;padding:9px 14px;font-weight:700;font-size:14px">+ ${esc(n)}</button>`;
+  const CL=chipList();let chips='';
+  G.concat([{id:'',by:'🎁',n:'حاجات تانية'}]).forEach(g=>{const L=CL.filter(c=>g.id===''?!gids.has(c[1]):c[1]===g.id);if(!L.length)return;chips+=`<div class="k" style="margin:8px 0 5px;font-weight:700">${esc(g.by)} ${esc(g.n)}</div><div style="display:flex;flex-wrap:wrap;gap:8px">${L.map(chipBtn).join('')}</div>`});
+  const opts=G.concat([{id:'',by:'🎁',n:'حاجات تانية'}]).map(g=>`<option value="${esc(g.id)}">${esc(g.by)} ${esc(g.n)}</option>`).join('');
+  let h=`<div class="card"><h2>🛍️ ناقصنا</h2><div class="k" style="margin-bottom:4px">أي حد يكتب اللي ناقص، والتاني يشتريه.</div>${chips}<div style="display:flex;gap:8px;margin-top:12px"><input id="nn" placeholder="ناقص إيه؟" style="flex:1"><select id="ng" style="width:150px">${opts}</select></div><button onclick="addNeed()" style="width:100%;margin-top:10px;border:0;background:var(--o);color:#3a2300;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ ناقص كذا</button></div>`;
+  G.concat([{id:'',by:'🎁',n:'حاجات تانية'}]).forEach(g=>{const L=A.filter(x=>g.id===''?!gids.has(gv(x.g)):gv(x.g)===g.id);if(!L.length)return;
+    h+=`<div class="card"><h2>${esc(g.by)} ${esc(g.n)}</h2>`+L.sort((a,b)=>(a.s==='need'?0:1)-(b.s==='need'?0:1)).map(x=>needRow(x)).join('')+`</div>`});
   if(!A.length)h+=`<div class="empty">🌱 القايمة فاضية. اضغطي على حاجة من فوق أو اكتبي اللي ناقص.</div>`;
+  h+=`<div class="card"><h2>🗂️ أقسام القايمة</h2><div class="k" style="margin-bottom:6px">الأقسام مشتركة بينك وبين الشريك. لو مسحتي قسم، حاجاته بتروح لـ«حاجات تانية».</div>`+G.map(g=>`<div class="row"><div class="ic">${esc(g.by)}</div><div class="tx"><b>${esc(g.n)}</b></div><div style="display:flex;gap:6px"><button onclick="editNG('${g.id}')" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 10px;font-size:14px" aria-label="تعديل">✏️</button><button onclick="delNG('${g.id}')" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 10px;font-size:14px" aria-label="مسح">🗑️</button></div></div>`).join('')+`<button onclick="addNG()" style="width:100%;margin-top:10px;border:0;background:var(--vl);color:var(--v);border-radius:16px;padding:12px;font-weight:800;font-size:15px">➕ قسم جديد</button></div>`;
   return h}
 function needRow(x){
   if(x.s==='need')return `<div class="row"><div class="tx"><b>${esc(x.n)}</b><small>ناقص · أضافه ${esc(x.by||'')}</small></div><div style="display:flex;gap:6px"><button onclick="buyNeed('${x.id}')" style="border:0;background:var(--v);color:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">✔️ اشتريته</button><button onclick="delNeed('${x.id}')" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 10px;font-size:14px" aria-label="مسح">🗑️</button></div></div>`;
   let cmp='';if(x.p){if(x.pp){const d=x.p<x.pp?['#2E8B63','⬇️ أرخص']:x.p>x.pp?['#C9892A','⬆️ أغلى']:['',' = نفس السعر'];cmp=`<small style="${d[0]?'color:'+d[0]+';':''}font-weight:700">دفعنا ${N(x.p)} · المرة اللي فاتت ${N(x.pp)} ${d[1]}</small>`}else cmp=`<small class="k" style="font-weight:700">دفعنا ${N(x.p)}</small>`}
   return `<div class="row"><div class="tx"><b style="text-decoration:line-through;opacity:.6">${esc(x.n)}</b>${cmp}</div><div style="display:flex;gap:6px"><button onclick="priceNeed('${x.id}')" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px">✏️ السعر</button><button onclick="reNeed('${x.id}')" style="border:0;background:var(--ol);color:#7a4a00;border-radius:12px;padding:8px 10px;font-weight:700;font-size:13px">🔁 ناقص تاني</button></div></div>`}
 const askPrice=m=>{let v=prompt(m,'');if(v===null)return null;v=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'').trim();const n=parseFloat(v);return isFinite(n)&&n>0?n:0};
-window.addNeed=()=>{const n=($('#nn').value||'').trim();if(!n){toast('اكتبي اسم الحاجة');return}putNeed(n,+$('#ng').value||0)};
+window.addNeed=()=>{const n=($('#nn').value||'').trim();if(!n){toast('اكتبي اسم الحاجة');return}putNeed(n,$('#ng').value||'')};
+function chipList(){const out=QA.map(x=>x.slice()),seen=new Set(QA.map(x=>x[0]));[...(S.chips||[]).map(c=>[c.n,gv(c.g)]),...NITEMS().map(x=>[x.n,gv(x.g)])].forEach(([n,g])=>{if(n&&!seen.has(n)){seen.add(n);out.push([n,g])}});return out}
 window.qaAdd=(n,g)=>putNeed(n,g);
-function putNeed(n,g){S.needs=S.needs||[];const e=S.needs.find(x=>x.n===n);if(e){if(e.s==='need'){toast('هي أصلاً في القايمة');return}e.s='need';e.by=S.people[0]}else S.needs.push({id:nid(),n,g,s:'need',by:S.people[0],p:0,pp:0});save();buzz();toast('اتضافت ✓');render()}
+function putNeed(n,g){S.needs=S.needs||[];const e=NITEMS().find(x=>x.n===n);if(e){if(e.s==='need'){toast('هي أصلاً في القايمة');return}e.s='need';e.by=S.people[0]}else S.needs.push({id:nid(),n,g,s:'need',by:S.people[0],p:0,pp:0});save();buzz();toast('اتضافت ✓');render()}
 window.buyNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;const p=askPrice('دفعتي كام في «'+x.n+'»؟ (اختياري: سيبيه فاضل أو اضغطي إلغاء)');x.s='bought';if(p){x.pp=x.p||0;x.p=p}save();buzz();toast('تمام ✓');render()};
 window.priceNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;const p=askPrice('السعر الصح؟');if(p===null)return;if(p)x.p=p;save();render()};
 window.reNeed=id=>{const x=S.needs.find(y=>y.id===id);if(!x)return;x.s='need';x.by=S.people[0];save();buzz();render()};
-window.delNeed=id=>{S.needs=S.needs.filter(y=>y.id!==id);save();render()};
+window.delNeed=id=>{{const x=(S.needs||[]).find(y=>y.id===id);if(x){S.chips=S.chips||[];if(!QA.some(q=>q[0]===x.n)&&!S.chips.some(c=>c.n===x.n))S.chips.push({n:x.n,g:gv(x.g)})}}S.needs=S.needs.filter(y=>y.id!==id);save();render()};
+window.addNG=()=>{ensureNG();let n=prompt('اسم القسم الجديد؟');if(n===null)return;n=n.trim();if(!n)return;if(NGRP().some(x=>x.n===n)){toast('القسم ده موجود');return}let ic=prompt('أيقونة للقسم (إيموجي واحد)؟','🛒');if(ic===null)return;ic=firstG(ic)||'🛒';const mx=Math.max(0,...NGRP().map(x=>x.p||0));S.needs.push({id:'g'+nid(),n,g:'',s:'grp',by:ic,p:mx+1,pp:0});save();buzz();toast('اتضاف ✓');render()};
+window.editNG=id=>{const x=S.needs.find(y=>y.id===id&&y.s==='grp');if(!x)return;let n=prompt('اسم القسم؟',x.n);if(n===null)return;n=n.trim();if(!n)return;if(n!==x.n&&NGRP().some(y=>y.n===n)){toast('القسم ده موجود');return}let ic=prompt('الأيقونة؟',x.by);if(ic===null)return;x.n=n;x.by=firstG(ic)||x.by;save();buzz();toast('اتعدل ✓');render()};
+window.delNG=id=>{const x=S.needs.find(y=>y.id===id&&y.s==='grp');if(!x)return;if(!confirm('تمسحي قسم «'+x.n+'»؟ الحاجات اللي فيه هتروح لـ«حاجات تانية» ومش هتتمسح.'))return;S.needs=S.needs.filter(y=>y.id!==id);save();buzz();toast('اتمسح ✓');render()};
 /* ---------- more ---------- */
 function more(){
   return famCard()+`<div class="card"><h2>🗂️ إدارة الفئات</h2><div class="k" style="margin-bottom:6px">امسحي أو عدّلي أو زوّدي الفئات اللي تناسبك.</div>`+S.cats.map((c,i)=>`<div class="row"><div class="ic">${esc(c[0])}</div><div class="tx"><b>${esc(c[1])}</b></div><div style="display:flex;gap:8px"><button onclick="editCat(${i})" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">✏️ تعديل</button><button onclick="delCat(${i})" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">🗑️ حذف</button></div></div>`).join('')+`<button onclick="addCat()" style="width:100%;margin-top:14px;border:0;background:var(--v);color:#fff;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ إضافة فئة جديدة</button></div>
@@ -386,7 +404,7 @@ const SKN='masrouf.syncn.v1';let shadowN={},shadowNFam=null;
 try{const y=JSON.parse(localStorage.getItem(SKN)||'{}');shadowNFam=y.fam||null;shadowN=y.fam?(y.shadow||{}):{}}catch(e){}
 const saveN=()=>{try{localStorage.setItem(SKN,JSON.stringify({fam:FB.fam,shadow:shadowN}))}catch(e){}};
 const hashN=x=>JSON.stringify([x.n,x.g,x.s,x.by,x.p||0,x.pp||0]);
-const cleanN=x=>({n:x.n,g:+x.g||0,s:x.s,by:x.by||'',p:x.p||0,pp:x.pp||0,u:Date.now()});
+const cleanN=x=>({n:x.n,g:gv(x.g),s:x.s,by:x.by||'',p:x.p||0,pp:x.pp||0,u:Date.now()});
 async function pushN(){
   if(!FB.ok||!FB.fam||!FB.user)return;
   const col=FB.db.collection('families').doc(FB.fam).collection('needs');
@@ -436,7 +454,7 @@ function connect(fid){
   if(shadowNFam&&shadowNFam!==fid)shadowN={};shadowNFam=fid;
   FB.fam=fid;saveSync();if(!FB.code)FB.db.collection('families').doc(fid).get().then(d=>{if(d.exists&&d.data().code){FB.code=d.data().code;saveSync();if(tab==='more')render()}}).catch(()=>{});
   const col=FB.db.collection('families').doc(fid).collection('entries');
-  if(FB.unsub)FB.unsub();
+  gotN=false;if(FB.unsub)FB.unsub();
   const u1=col.onSnapshot(snap=>{
     let changed=false;
     snap.docChanges().forEach(ch=>{
@@ -461,12 +479,13 @@ function connect(fid){
     snap.docChanges().forEach(ch=>{
       const d=ch.doc.data(),id=ch.doc.id;
       if(ch.type==='removed'){const i=S.needs.findIndex(x=>x.id===id);if(i>=0){S.needs.splice(i,1);changed=true}delete shadowN[id];return}
-      const rec={id,n:d.n,g:+d.g||0,s:d.s,by:d.by||'',p:d.p||0,pp:d.pp||0},h=hashN(rec),i=S.needs.findIndex(x=>x.id===id);
+      const rec={id,n:d.n,g:gv(d.g),s:d.s,by:d.by||'',p:d.p||0,pp:d.pp||0},h=hashN(rec),i=S.needs.findIndex(x=>x.id===id);
       if(i<0&&shadowN[id]!==undefined&&shadowN[id]===h)return;
       if(i>=0&&hashN(S.needs[i])===h){shadowN[id]=h;return}
       if(i>=0)S.needs[i]=rec;else S.needs.push(rec);
       shadowN[id]=h;changed=true;
     });
+    gotN=true;{const b=(S.needs||[]).length;ensureNG();if((S.needs||[]).length!==b)changed=true}
     if(changed){save();render()}
     saveN();pushN();
   },()=>{});
