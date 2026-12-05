@@ -160,8 +160,8 @@ function snd(k){if(!sndOn)return;window.__sl.push([Date.now(),k]);try{sndInit();
 window.togSnd=()=>{sndOn=!sndOn;try{localStorage.setItem('masrouf.snd',sndOn?'1':'0')}catch(e){}if(sndOn)snd('tap');render()};
 document.addEventListener('pointerdown',e=>{const el=e.target.closest&&e.target.closest('button,nav .t,.card[onclick]');if(!el)return;el.classList.add('tapfx');setTimeout(()=>el.classList.remove('tapfx'),170);
   if(el.id==='sv'||el.id==='tgl'||(el.getAttribute('onclick')||'').indexOf('buyNeed')===0)return;if(el.classList.contains('fab')){snd('pop');return}
-  const oc=el.getAttribute('onclick')||'';if(el.closest('nav')||/^(go|goBack|setTab|openScrim)\(/.test(oc))return;
-  if(/qaAdd|addNeed|add|del|rm|remove|pay|delN|delTx|save/i.test(oc)||el.classList.contains('btn'))snd('tap')},true);
+  const oc=el.getAttribute('onclick')||'';if(el.closest('nav')||/^goBack\(/.test(oc)||el.id==='nx'||el.id==='pv'||el.closest('#ty'))return;
+  if(el.tagName==='BUTTON'||/^go\(/.test(oc))snd('tap')},true);
 function buzz(){try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
 const monthTx=(y,m)=>S.tx.filter(t=>t.d.startsWith(ym(y,m)));
 const sum=(a,f)=>a.filter(f).reduce((s,t)=>s+t.a,0);
