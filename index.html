@@ -174,8 +174,8 @@ function home(){
   <div class="pill"><div class="k">دخل</div><div class="v pos">${fmt(s.inc)}</div></div>
   <div class="pill"><div class="k">اتصرف</div><div class="v neg">${fmt(s.exp)}</div></div>
   ${HASTR()||s.tr?`<div class="pill"><div class="k">اتحول لمصر</div><div class="v">${fmt(s.tr)}</div></div>`:`<div class="pill"><div class="k">عدد العمليات</div><div class="v">${fmt(L.length)}</div></div>`}
-  <div class="pill o"><div class="k">الباقي</div><div class="v ${bt-s.exp<0?'neg':'pos'}">${bt?fmt(bt-s.exp-s.sv):'حدّد الميزانية'}</div></div></div>`;
-  if(bt){const p=s.exp/bt*100;h+=`<div class="k" style="margin-top:14px">الميزانية ${fmt(bt)} · ${bt-s.exp>=0?'فاضل '+fmt(bt-s.exp-s.sv):'عدّيت بـ '+fmt(s.exp-bt)}</div><div class="bar"><i class="${p>100?'over':p>80?'w':''}" data-w="${Math.min(100,p)}"></i></div>`}
+  <div class="pill o"><div class="k">الباقي</div><div class="v ${left<0?'':'pos'}">${fmt(left)}</div></div></div>`;
+  if(bt){const p=s.exp/bt*100;h+=`<div class="k" style="margin-top:14px">الميزانية ${fmt(bt)} · ${bt-s.exp>=0?'فاضل '+fmt(bt-s.exp):'عدّيت بـ '+fmt(s.exp-bt)}</div><div class="bar"><i class="${p>100?'over':p>80?'w':''}" data-w="${Math.min(100,p)}"></i></div>`}
   h+=`</div>`;
   if(savedAll()||s.sv)h+=`<div class="card" style="background:linear-gradient(135deg,#F3EAFB,#FFF1E6)"><h2>🐷 صندوق التحويش</h2><div class="grid"><div class="pill"><div class="k">حوّشنا الشهر ده</div><div class="v pos">${fmt(s.sv)}</div></div><div class="pill"><div class="k">في فيزا التحويش (الإجمالي)</div><div class="v pos">${fmt(savedAll())}</div></div></div></div>`;
   const tips=smartTips(L,s,cs,bt);if(tips)h+=tips;
