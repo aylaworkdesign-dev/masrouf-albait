@@ -127,7 +127,7 @@ const OLDCATS=[['💡','كهرباء ومياه'],['📶','إنترنت وموب
 const ren=c=>c==='مواصلات وبنزين'?'عربية وبنزين':c;
 const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B','#A28DCD','#C25DA6','#9A9AA8','#4F3866','#C9892A','#7A5C93','#D4A5E8','#F2C46B'];
 const ICON=Object.fromEntries(CATS.concat(OLDCATS).map(c=>[c[1],c[0]]));
-const DEF={cur:'AED',people:['أنا','الشريك'],opening:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
+const DEF={cur:'AED',people:['أنا','الشريك'],opening:0,prevSav:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
 const NEWUSER=(()=>{try{return localStorage.getItem(KEY)===null&&localStorage.getItem('masrouf.sync.v1')===null&&localStorage.getItem('masrouf.setup.v1')===null}catch(e){return false}})();
 window.NEWUSER_FLAG=NEWUSER;window.setupDone=c=>{S.cur=c;save();render()};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
@@ -149,7 +149,8 @@ const monthTx=(y,m)=>S.tx.filter(t=>t.d.startsWith(ym(y,m)));
 const sum=(a,f)=>a.filter(f).reduce((s,t)=>s+t.a,0);
 const stats=l=>({inc:sum(l,t=>t.t==='inc'),exp:sum(l,t=>t.t==='exp'),tr:sum(l,t=>t.t==='tr'),sv:sum(l,t=>t.t==='sv')});
 const total=()=>{const s=stats(S.tx);return S.opening+s.inc-s.exp-s.tr-s.sv};
-const savedAll=()=>stats(S.tx).sv;
+const savedAll=()=>(+S.prevSav||0)+stats(S.tx).sv;
+window.editPrev=()=>{let v=prompt('رصيد التحويش اللي كان عندكم قبل التطبيق؟ (اكتبي المبلغ، وتقدري تعدّليه في أي وقت)',S.prevSav||'');if(v===null)return;v=String(v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'');const n=parseFloat(v);S.prevSav=isFinite(n)&&n>0?n:0;save();buzz();toast('اتحفظ ✓');render()};
 const catSpent=l=>{const m={};l.filter(t=>t.t==='exp').forEach(t=>m[t.c]=(m[t.c]||0)+t.a);return m};
 const isCur=()=>cy===now.getFullYear()&&cm===now.getMonth();
 function countUp(el,to,dur=900){if(!el)return;const s=performance.now();const f=t=>{const p=Math.min(1,(t-s)/dur),e=1-Math.pow(1-p,3);el.textContent=N(to*e);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
@@ -177,7 +178,7 @@ function home(){
   <div class="pill o"><div class="k">الباقي</div><div class="v ${left<0?'':'pos'}">${fmt(left)}</div></div></div>`;
   if(bt){const p=s.exp/bt*100;h+=`<div class="k" style="margin-top:14px">الميزانية ${fmt(bt)} · ${bt-s.exp>=0?'فاضل '+fmt(bt-s.exp):'عدّيت بـ '+fmt(s.exp-bt)}</div><div class="bar"><i class="${p>100?'over':p>80?'w':''}" data-w="${Math.min(100,p)}"></i></div>`}
   h+=`</div>`;
-  if(savedAll()||s.sv)h+=`<div class="card" style="background:linear-gradient(135deg,#F3EAFB,#FFF1E6)"><h2>🐷 صندوق التحويش</h2><div class="grid"><div class="pill"><div class="k">حوّشنا الشهر ده</div><div class="v pos">${fmt(s.sv)}</div></div><div class="pill"><div class="k">في فيزا التحويش (الإجمالي)</div><div class="v pos">${fmt(savedAll())}</div></div></div></div>`;
+  h+=`<div class="card" style="background:linear-gradient(135deg,#F3EAFB,#FFF1E6)"><h2>🐷 صندوق التحويش</h2><div class="grid"><div class="pill"><div class="k">حوّشنا الشهر ده</div><div class="v pos">${fmt(s.sv)}</div></div><div class="pill"><div class="k">في فيزا التحويش (الإجمالي)</div><div class="v pos">${fmt(savedAll())}</div></div></div><div class="pill" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="k">رصيد سابق (قبل التطبيق)</div><div class="v pos">${fmt(+S.prevSav||0)}</div></div><button onclick="editPrev()" style="border:0;background:var(--v);color:#fff;border-radius:12px;padding:9px 16px;font-weight:700;font-size:14px">✏️ ${+S.prevSav?'تعديل':'إضافة'}</button></div></div>`;
   const tips=smartTips(L,s,cs,bt);if(tips)h+=tips;
   const ks=Object.keys(cs).sort((a,b)=>cs[b]-cs[a]);
   h+=`<div class="card"><h2>المصروف حسب البند</h2>`+(ks.length?ks.map(k=>{const b=+S.budgets[k]||0,p=b?cs[k]/b*100:cs[k]/s.exp*100;return `<div style="padding:8px 0"><div style="display:flex;justify-content:space-between;align-items:center"><span>${ICON[k]||'🎁'} ${esc(k)}</span><b>${fmt(cs[k])}${b?` <small class="k">/ ${fmt(b)}</small>`:''}</b></div><div class="bar"><i class="${b&&p>100?'over':b&&p>80?'w':''}" data-w="${Math.min(100,p)}"></i></div></div>`}).join(''):'<div class="empty">🌱 مفيش مصروفات الشهر ده لسه</div>')+`</div>`;
