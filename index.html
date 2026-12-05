@@ -165,7 +165,7 @@ function render(){
   $('#bg').innerHTML='<span class="num" id="bn">0</span><em>'+CN()+'</em>';countUp($('#bn'),tot);
   $('#bg').style.color=tot<0?'#FFB3A3':'#fff';
   $('#nav').innerHTML=[['home','🏡','الرئيسية'],['list','🧾','السجل'],['fab'],['rep','📈','التقرير'],['more','⚙️','المزيد']].map(([k,i,l])=>k==='fab'?'<button class="fab" onclick="openAdd()" aria-label="إضافة">+</button>':`<button class="t ${tab===k?'on':''}" onclick="go('${k}')"><span>${i}</span>${l}</button>`).join('');
-  const v=({home,list,rep,more,needs})[tab]();
+  const v=({home,list,rep,more,needs,ngroups})[tab]();
   $('#app').innerHTML='<div class="view stag">'+v+'</div>';animateBars();
 }
 window.go=k=>{if(k===tab)return;tab=k;buzz();render();scrollTo({top:0})};
@@ -307,6 +307,10 @@ function needs(){
   G.concat([{id:'',by:'🎁',n:'حاجات تانية'}]).forEach(g=>{const L=A.filter(x=>g.id===''?!gids.has(gv(x.g)):gv(x.g)===g.id);if(!L.length)return;
     h+=`<div class="card"><h2>${esc(g.by)} ${esc(g.n)}</h2>`+L.sort((a,b)=>(a.s==='need'?0:1)-(b.s==='need'?0:1)).map(x=>needRow(x)).join('')+`</div>`});
   if(!A.length)h+=`<div class="empty">🌱 القايمة فاضية. اضغطي على حاجة من فوق أو اكتبي اللي ناقص.</div>`;
+  h+=`<button onclick="go('ngroups')" style="width:100%;margin-top:4px;border:0;background:var(--vl);color:var(--v);border-radius:16px;padding:12px;font-weight:800;font-size:15px">⚙️ تعديل الأقسام</button>`;
+  return h}
+function ngroups(){
+  ensureNG();const G=NGRP();let h=`<button onclick="go('needs')" style="border:0;background:var(--vl);color:var(--v);border-radius:14px;padding:9px 14px;font-weight:800;font-size:14px;margin-bottom:10px">→ رجوع للقايمة</button>`;
   h+=`<div class="card"><h2>🗂️ أقسام القايمة</h2><div class="k" style="margin-bottom:6px">الأقسام مشتركة بينك وبين الشريك. لو مسحتي قسم، حاجاته بتروح لـ«حاجات تانية».</div>`+G.map(g=>`<div class="row"><div class="ic">${esc(g.by)}</div><div class="tx"><b>${esc(g.n)}</b></div><div style="display:flex;gap:6px"><button onclick="editNG('${g.id}')" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 10px;font-size:14px" aria-label="تعديل">✏️</button><button onclick="delNG('${g.id}')" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 10px;font-size:14px" aria-label="مسح">🗑️</button></div></div>`).join('')+`<button onclick="addNG()" style="width:100%;margin-top:10px;border:0;background:var(--vl);color:var(--v);border-radius:16px;padding:12px;font-weight:800;font-size:15px">➕ قسم جديد</button></div>`;
   return h}
 function needRow(x){
@@ -405,7 +409,9 @@ try{const y=JSON.parse(localStorage.getItem(SKN)||'{}');shadowNFam=y.fam||null;s
 const saveN=()=>{try{localStorage.setItem(SKN,JSON.stringify({fam:FB.fam,shadow:shadowN}))}catch(e){}};
 const hashN=x=>JSON.stringify([x.n,x.g,x.s,x.by,x.p||0,x.pp||0]);
 const cleanN=x=>({n:x.n,g:gv(x.g),s:x.s,by:x.by||'',p:x.p||0,pp:x.pp||0,u:Date.now()});
-async function pushN(){
+let pushingN=false,againN=false;
+async function pushN(){if(pushingN){againN=true;return}pushingN=true;try{await pushN1()}finally{pushingN=false}if(againN){againN=false;pushN()}}
+async function pushN1(){
   if(!FB.ok||!FB.fam||!FB.user)return;
   const col=FB.db.collection('families').doc(FB.fam).collection('needs');
   const A=S.needs||[],cur={};A.forEach(x=>cur[x.id]=hashN(x));
