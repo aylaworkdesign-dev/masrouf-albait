@@ -123,20 +123,24 @@ input:focus,select:focus,textarea:focus{border-color:var(--vm)}
 <script>
 const KEY='masrouf.v1';
 const CATS=[['🛒','بقالة وأكل'],['🏠','إيجار'],['🎓','مدرسة وحضانة'],['🚗','عربية وبنزين'],['🍽️','مطاعم وخروج'],['👗','ملابس'],['💊','صحة'],['🤝','جمعية'],['👩','مصاريف نورا'],['👨','مصاريف عمرو'],['👧','مصاريف دارين'],['🎁','أخرى']];
+const DEFCATS=[['🛒','بقالة وأكل'],['🏠','إيجار / سكن'],['💡','كهرباء ومياه'],['📶','إنترنت وموبايل'],['🚗','مواصلات وبنزين'],['🍽️','مطاعم وخروج'],['💊','صحة'],['🎓','تعليم'],['👗','ملابس'],['🎁','أخرى']];
 const OLDCATS=[['💡','كهرباء ومياه'],['📶','إنترنت وموبايل']];
 const ren=c=>c==='مواصلات وبنزين'?'عربية وبنزين':c;
 const COL=['#6D4F81','#F7AC2F','#8E6CA9','#E9822B','#B79FDB','#2E8B63','#D9482B','#A28DCD','#C25DA6','#9A9AA8','#4F3866','#C9892A','#7A5C93','#D4A5E8','#F2C46B'];
-const ICON=Object.fromEntries(CATS.concat(OLDCATS).map(c=>[c[1],c[0]]));
+let ICON=Object.fromEntries(CATS.concat(OLDCATS).map(c=>[c[1],c[0]]));
 const DEF={cur:'AED',people:['أنا','الشريك'],opening:0,prevSav:0,rate:13,budgets:{},bills:[],goals:[],tx:[],ver:2};
 const NEWUSER=(()=>{try{return localStorage.getItem(KEY)===null&&localStorage.getItem('masrouf.sync.v1')===null&&localStorage.getItem('masrouf.setup.v1')===null}catch(e){return false}})();
 window.NEWUSER_FLAG=NEWUSER;window.setupDone=c=>{S.cur=c;save();render()};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=JSON.parse(JSON.stringify(DEF))}
+const NC='masrouf.newcats.v1';let NEWCATS=NEWUSER;try{if(NEWUSER)localStorage.setItem(NC,'1');else NEWCATS=localStorage.getItem(NC)==='1'}catch(e){}
+function ensureCats(){if(!Array.isArray(S.cats)||!S.cats.length)S.cats=(NEWCATS?DEFCATS:CATS).map(c=>c.slice());ICON=Object.fromEntries(CATS.concat(OLDCATS,S.cats).map(c=>[c[1],c[0]]))}
+ensureCats();
 try{(S.tx||[]).forEach(t=>{if(t.c)t.c=ren(t.c)});(S.bills||[]).forEach(b=>{if(b.c)b.c=ren(b.c)});if(S.budgets&&S.budgets['مواصلات وبنزين']!==undefined){S.budgets['عربية وبنزين']=S.budgets['عربية وبنزين']||S.budgets['مواصلات وبنزين'];delete S.budgets['مواصلات وبنزين']}}catch(e){}
 const CURS={AED:['درهم','بالدرهم'],SAR:['ريال','بالريال'],EGP:['جنيه','بالجنيه']};
 const CN=()=>(CURS[S.cur]||CURS.AED)[0],CNA=()=>(CURS[S.cur]||CURS.AED)[1],HASTR=()=>S.cur!=='EGP';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ على الجهاز')}try{window.FBSync&&FBSync()}catch(e){}};
 const MN=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-const now=new Date();let cy=now.getFullYear(),cm=now.getMonth(),tab='home',filt='all',q='',typ='exp',selCat=CATS[0][1];
+const now=new Date();let cy=now.getFullYear(),cm=now.getMonth(),tab='home',filt='all',q='',typ='exp',selCat=S.cats[0][1];
 const ym=(y,m)=>{const d=new Date(y,m,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const N=n=>(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
@@ -216,7 +220,7 @@ window.openAdd=()=>{buzz();
   <input class="amt" id="am" type="number" inputmode="decimal" placeholder="0" style="margin-top:14px" min="0" step="any">
   <div class="k" style="text-align:center;margin-top:4px">${CN()}</div>
   <div id="egw" style="display:none"><label>بالجنيه المصري (اختياري)</label><input id="eg" type="number" inputmode="decimal" step="any"></div>
-  <div id="cw"><label>البند</label><div class="cats">${CATS.map(c=>`<button data-c="${c[1]}"><span>${c[0]}</span>${c[1].startsWith('مصاريف')?c[1].replace('مصاريف ',''):c[1].split(' ')[0]}</button>`).join('')}</div></div>
+  <div id="cw"><label>البند</label><div class="cats">${S.cats.map(c=>`<button data-c="${esc(c[1])}"><span>${c[0]}</span>${c[1].startsWith('مصاريف')?c[1].replace('مصاريف ',''):c[1].split(' ')[0]}</button>`).join('')}</div></div>
   <div class="grid"><div><label>التاريخ</label><input id="dt" type="date" value="${today()}"></div><div><label>مين سجّل</label><select id="who">${S.people.map(p=>`<option>${esc(p)}</option>`).join('')}</select></div></div>
   <label>ملاحظة (اختياري)</label><input id="nt" placeholder="مثلاً: كارفور">
   ${recent.length?`<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap">${recent.map(n=>`<button class="btn s" onclick="document.getElementById('nt').value=this.textContent">${esc(n)}</button>`).join('')}</div>`:''}
@@ -280,9 +284,10 @@ window.shareRep=()=>{const r=report(cy,cm);const txt=`📊 تقرير ${MN[cm]} 
   if(navigator.share){navigator.share({text:txt}).catch(()=>{})}else{window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank')}};
 /* ---------- more ---------- */
 function more(){
-  return famCard()+`<div class="card"><h2>🎯 ميزانية كل بند (شهرياً)</h2>`+CATS.map(c=>`<div class="row"><div class="ic">${c[0]}</div><div class="tx"><b>${c[1]}</b></div><input style="width:104px;text-align:center" type="number" inputmode="decimal" value="${S.budgets[c[1]]||''}" placeholder="0" onchange="setB('${c[1]}',this.value)"></div>`).join('')+`</div>
+  return famCard()+`<div class="card"><h2>🗂️ إدارة الفئات</h2><div class="k" style="margin-bottom:6px">امسحي أو عدّلي أو زوّدي الفئات اللي تناسبك.</div>`+S.cats.map((c,i)=>`<div class="row"><div class="ic">${esc(c[0])}</div><div class="tx"><b>${esc(c[1])}</b></div><div style="display:flex;gap:8px"><button onclick="editCat(${i})" style="border:0;background:var(--vl);color:var(--v);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">✏️ تعديل</button><button onclick="delCat(${i})" style="border:0;background:#FBE4DE;color:#B83A22;border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px">🗑️ حذف</button></div></div>`).join('')+`<button onclick="addCat()" style="width:100%;margin-top:14px;border:0;background:var(--v);color:#fff;border-radius:16px;padding:14px;font-weight:800;font-size:16px">➕ إضافة فئة جديدة</button></div>
+  <div class="card"><h2>🎯 ميزانية كل بند (شهرياً)</h2>`+S.cats.map((c,i)=>`<div class="row"><div class="ic">${esc(c[0])}</div><div class="tx"><b>${esc(c[1])}</b></div><input style="width:104px;text-align:center" type="number" inputmode="decimal" value="${S.budgets[c[1]]||''}" placeholder="0" onchange="setBI(${i},this.value)"></div>`).join('')+`</div>
   <div class="card"><h2>🧾 فواتير ثابتة (إيجار، كهرباء، إنترنت…)</h2>`+(S.bills.length?S.bills.map(b=>`<div class="row"><div class="ic">${ICON[b.c]||'🧾'}</div><div class="tx"><b>${esc(b.n)}</b><small>يوم ${b.day} · ${fmt(b.a)}</small></div><button class="btn s btn d" onclick="delBill('${b.id}')">حذف</button></div>`).join(''):'<div class="empty">لسه ما أضفتيش فواتير</div>')+
-  `<label>الاسم</label><input id="bn2"><div class="grid"><div><label>المبلغ</label><input id="ba" type="number" inputmode="decimal"></div><div><label>يوم الدفع</label><input id="bd" type="number" min="1" max="28" value="1"></div></div><label>البند</label><select id="bc">${CATS.map(c=>`<option>${c[1]}</option>`).join('')}</select><button class="btn" onclick="addBill()">إضافة فاتورة ثابتة</button></div>
+  `<label>الاسم</label><input id="bn2"><div class="grid"><div><label>المبلغ</label><input id="ba" type="number" inputmode="decimal"></div><div><label>يوم الدفع</label><input id="bd" type="number" min="1" max="28" value="1"></div></div><label>البند</label><select id="bc">${S.cats.map(c=>`<option>${esc(c[1])}</option>`).join('')}</select><button class="btn" onclick="addBill()">إضافة فاتورة ثابتة</button></div>
   <div class="card"><h2>🐷 أهداف الحوش</h2>`+(S.goals.length?S.goals.map((g,i)=>`<div class="row"><div class="tx"><b>${esc(g.n)}</b><small>${fmt(g.saved)} من ${fmt(g.target)}</small></div><input style="width:90px" type="number" inputmode="decimal" placeholder="+ ضيف" onchange="addToGoal(${i},this.value)"><button class="btn s btn d" onclick="delGoal(${i})">حذف</button></div>`).join(''):'<div class="empty">مثلاً: سفرية، طوارئ، مدرسة</div>')+
   `<div class="grid"><div><label>اسم الهدف</label><input id="gn"></div><div><label>المبلغ المطلوب</label><input id="gt" type="number" inputmode="decimal"></div></div><button class="btn" onclick="addGoal()">إضافة هدف</button></div>
   <div class="card"><h2>⚙️ إعدادات</h2><label>العملة</label><div class="seg" id="cursel">${Object.keys(CURS).map(c=>`<button class="${S.cur===c?'on':''}" onclick="setCur('${c}')">${CURS[c][0]}</button>`).join('')}</div><div class="k" style="margin:4px 0 8px">تغيير العملة بيغيّر الاسم الظاهر بس، مش بيحوّل المبالغ اللي اتسجلت.</div><label>الرصيد الافتتاحي (اللي معاكم دلوقتي ${CNA()})</label><input type="number" inputmode="decimal" value="${S.opening||''}" onchange="S.opening=parseFloat(this.value)||0;save();toast('اتحفظ ✓');countUp($('#bn'),total())">
@@ -329,13 +334,18 @@ window.exportXlsx=()=>{try{const b=buildXlsx(cy,cm),n='masrouf-'+ym(cy,cm)+'.xls
   if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:n}).catch(()=>dl(b,n))}else dl(b,n)}catch(e){toast('تعذر عمل ملف الإكسل')}};
 function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('اتنزّل الملف ✓')}
 window.setB=(k,v)=>{S.budgets[k]=parseFloat(v)||0;save();toast('اتحفظ ✓')};
+window.setBI=(i,v)=>{if(S.cats[i])setB(S.cats[i][0+1],v)};
+const firstG=t=>{t=String(t||'').trim();if(!t)return '';try{if(window.Intl&&Intl.Segmenter)return [...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(t)][0].segment}catch(e){}return Array.from(t)[0]};
+window.addCat=()=>{let n=prompt('اسم الفئة الجديدة؟');if(n===null)return;n=n.trim();if(!n)return;if(S.cats.some(c=>c[1]===n)){toast('الفئة دي موجودة');return}let ic=prompt('أيقونة للفئة (إيموجي واحد)؟','🏷️');if(ic===null)return;ic=firstG(ic)||'🏷️';S.cats.push([ic,n]);ensureCats();save();buzz();toast('اتضافت ✓');render()};
+window.editCat=i=>{const c=S.cats[i];if(!c)return;let n=prompt('اسم الفئة؟',c[1]);if(n===null)return;n=n.trim();if(!n)return;if(n!==c[1]&&S.cats.some(x=>x[1]===n)){toast('الاسم ده مستخدم');return}let ic=prompt('الأيقونة (إيموجي واحد)؟',c[0]);if(ic===null)return;ic=firstG(ic)||c[0];const old=c[1];if(n!==old){S.tx.forEach(t=>{if(t.c===old)t.c=n});(S.bills||[]).forEach(b=>{if(b.c===old)b.c=n});if(S.budgets[old]!==undefined){S.budgets[n]=S.budgets[old];delete S.budgets[old]}}S.cats[i]=[ic,n];ensureCats();save();buzz();toast('اتحفظ ✓');render()};
+window.delCat=i=>{const c=S.cats[i];if(!c)return;if(S.cats.length<=1){toast('لازم تفضل فئة واحدة على الأقل');return}if(!confirm('تمسحي فئة «'+c[1]+'» من القايمة؟ العمليات القديمة مش هتتمسح، هتفضل متسجلة باسمها.'))return;S.cats.splice(i,1);delete S.budgets[c[1]];ensureCats();save();buzz();toast('اتمسحت ✓');render()};
 window.addBill=()=>{const n=$('#bn2').value.trim(),a=parseFloat($('#ba').value);if(!n||!(a>0)){toast('اكتب الاسم والمبلغ');return}S.bills.push({id:'b'+Date.now(),n,a,day:parseInt($('#bd').value)||1,c:$('#bc').value});save();buzz();render()};
 window.delBill=id=>{S.bills=S.bills.filter(b=>b.id!==id);save();render()};
 window.addGoal=()=>{const n=$('#gn').value.trim(),t=parseFloat($('#gt').value);if(!n||!(t>0)){toast('اكتب الاسم والمبلغ');return}S.goals.push({n,target:t,saved:0});save();buzz();render()};
 window.addToGoal=(i,v)=>{S.goals[i].saved+=parseFloat(v)||0;save();toast('اتضاف ✓');render()};
 window.delGoal=i=>{S.goals.splice(i,1);save();render()};
 window.exp=()=>{$('#bk').value=JSON.stringify(S);$('#bk').select();try{navigator.clipboard.writeText($('#bk').value).then(()=>toast('اتنسخت'))}catch(e){}};
-window.imp=()=>{try{const o=JSON.parse($('#bk').value);if(!Array.isArray(o.tx))throw 0;if(!confirm('ده هيستبدل الأرقام اللي على الموبايل ده. متأكد؟'))return;S=Object.assign({},DEF,o);save();toast('اتسترجعت ✓');render()}catch(e){toast('النص مش صحيح')}};
+window.imp=()=>{try{const o=JSON.parse($('#bk').value);if(!Array.isArray(o.tx))throw 0;if(!confirm('ده هيستبدل الأرقام اللي على الموبايل ده. متأكد؟'))return;S=Object.assign({},DEF,o);ensureCats();save();toast('اتسترجعت ✓');render()}catch(e){toast('النص مش صحيح')}};
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 </script>
