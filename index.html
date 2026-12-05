@@ -290,7 +290,8 @@ const OLDG=['gd8','gd1','gd5','gd10',''];
 const gv=v=>typeof v==='number'?(OLDG[v]||''):(v==null?'':String(v));
 const QA=[['خيار','gd1'],['طماطم','gd1'],['بصل','gd1'],['بطاطس','gd1'],['موز','gd2'],['تفاح','gd2'],['برتقال','gd2'],['فراخ','gd3'],['لحمة','gd3'],['لبن','gd4'],['بيض','gd4'],['جبنة','gd4'],['رز','gd5'],['مكرونة','gd5'],['عدس','gd5'],['زيت','gd5'],['خضار مجمد','gd6'],['شاي','gd7'],['عصير','gd7'],['سائل غسيل أطباق','gd8'],['مسحوق غسيل','gd8'],['مناديل','gd9'],['أكياس زبالة','gd9'],['شامبو','gd10'],['معجون أسنان','gd10']];
 let gotN=false;
-const NITEMS=()=>(S.needs||[]).filter(x=>x.s!=='grp');
+function ensureMe(){if(!FB.user||!FB.fam||!gotN)return false;const id='m_'+FB.user.uid,nm=FB.user.displayName||'مستخدم';S.needs=S.needs||[];const e=S.needs.find(x=>x.id===id);if(e&&e.n===nm)return false;if(e)e.n=nm;else S.needs.push({id,n:nm,g:'',s:'mem',by:'',p:0,pp:0});return true}
+const NITEMS=()=>(S.needs||[]).filter(x=>x.s!=='grp'&&x.s!=='mem');
 const NGRP=()=>(S.needs||[]).filter(x=>x.s==='grp').sort((a,b)=>(a.p||0)-(b.p||0));
 function ensureNG(){S.needs=S.needs||[];S.needs.forEach(x=>{if(x.s!=='grp'&&typeof x.g==='number')x.g=gv(x.g)});
   if(S.gseed)return;if(FB.ok&&FB.fam&&!gotN)return;
@@ -491,7 +492,7 @@ function connect(fid){
       if(i>=0)S.needs[i]=rec;else S.needs.push(rec);
       shadowN[id]=h;changed=true;
     });
-    gotN=true;{const b=(S.needs||[]).length;ensureNG();if((S.needs||[]).length!==b)changed=true}
+    gotN=true;{const b=(S.needs||[]).length;ensureNG();if((S.needs||[]).length!==b)changed=true;if(ensureMe())changed=true}
     if(changed){save();render()}
     saveN();pushN();
   },()=>{});
@@ -569,13 +570,15 @@ window.famMerge=async()=>{
 };
 window.famRetry=async()=>{FB.lookup='loading';FB.err='';render();try{FB.lookup=(await findFam(true))?'ok':'none'}catch(e){FB.err=(e&&(e.code||e.message))||'unknown';FB.lookup='error'}render()};
 window.famCopy=()=>{try{navigator.clipboard.writeText(FB.code||'').then(()=>toast('اتنسخ الكود ✓'))}catch(e){}};
+function famMembers(){const L=(S.needs||[]).filter(x=>x.s==='mem'),me=FB.user?'m_'+FB.user.uid:'';if(!L.length)return '';L.sort((a,b)=>(a.id===me?-1:b.id===me?1:0)||String(a.n).localeCompare(String(b.n)));const tot=FB.all&&FB.all[0]?FB.all[0].m:L.length,miss=tot-L.length;
+  return '<div class="k" style="margin-top:12px;font-weight:700">👥 أفراد العيلة</div>'+L.map(x=>'<div class="row"><div class="ic" style="font-weight:800">'+esc(String(x.n||'?').trim().charAt(0).toUpperCase())+'</div><div class="tx"><b>'+esc(x.n)+'</b>'+(x.id===me?'<small>إنتي</small>':'')+'</div></div>').join('')+(miss>0?'<div class="k" style="margin-top:6px">و'+miss+' كمان لسه اسمه مش ظاهر (بيظهر أول ما يفتح التطبيق بعد التحديث).</div>':'')}
 window.famCard=function(){
   let inner;
   if(!FB.ok)inner='<div class="k">مشاركة العيلة محتاجة نت. أول ما النت يشتغل هتتفعّل لوحدها.</div>';
   else if(!FB.user)inner='<div class="k">سجّل دخولك بحساب جوجل عشان مصروف البيت يتشارك بين موبايلك وموبايل شريكك، ويفضل محفوظ حتى لو الموبايل اتفرمت.</div><button class="btn" style="margin-top:10px" onclick="famSignIn()">تسجيل الدخول بجوجل</button>';
   else if(!FB.fam&&FB.lookup!=='none')inner=FB.lookup==='error'?'<div class="k">'+(FB.err==='permission-denied'?'مفيش صلاحية لقراءة العيلة (إعدادات الأمان). ':(FB.err==='unavailable'||/offline|network/i.test(FB.err||'')?'النت مش واصل للسيرفر. ':'حصلت مشكلة. '))+'عيلتك محفوظة.</div><div class="k" style="direction:ltr;text-align:left;font-size:12px;opacity:.7">'+esc(FB.err||'')+'</div><button class="btn" style="margin-top:10px" onclick="famRetry()">إعادة المحاولة</button><label style="margin-top:12px">أو ادخل بكود العيلة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>':'<div class="k">⏳ بدور على عيلتك…</div>';
   else if(!FB.fam)inner='<div class="k">أهلاً '+esc(FB.user.displayName||'')+' 👋 لو أول مرة: اعمل عيلة جديدة وابعت الكود لشريكك. لو شريكك عملها: ادخل بالكود.</div><button class="btn" style="margin-top:10px" onclick="famCreate()">👨‍👩‍👧 إنشاء عيلة جديدة</button><label style="margin-top:12px">عندي كود دعوة</label><div class="grid"><input id="famcode" style="direction:ltr;text-align:center;letter-spacing:2px" placeholder="ABC123"><button class="btn s" onclick="famJoin()">دخول</button></div>';
-  else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعته لشريكك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>'+(FB.all&&FB.all.length>1?'<div class="k" style="margin-top:8px">لقينا عيلة تانية على حسابك.</div><button class="btn s" onclick="famMerge()">نسخ مصاريف العيلة التانية هنا</button>':'');
+  else inner='<div class="row"><div class="ic">☁️</div><div class="tx"><b>'+esc(FB.user.displayName||'مستخدم')+'</b><small id="famstat">'+esc(FB.status||'☁️ متزامن')+'</small></div><button class="btn s btn d" onclick="famOut()">خروج</button></div><div class="k" style="margin-top:8px">كود العيلة — ابعته لشريكك يدخل بيه من عنده:</div><div class="row"><b style="font-size:22px;letter-spacing:3px;direction:ltr">'+esc(FB.code||'')+'</b><button class="btn s" onclick="famCopy()">نسخ</button></div>'+famMembers()+(FB.all&&FB.all.length>1?'<div class="k" style="margin-top:8px">لقينا عيلة تانية على حسابك.</div><button class="btn s" onclick="famMerge()">نسخ مصاريف العيلة التانية هنا</button>':'');
   return '<div class="card"><h2>👨‍👩‍👧 حساب العيلة</h2>'+inner+'</div>';
 };
 window.setCur=c=>{if(c===S.cur)return;if(S.tx.length&&!confirm('تغيير العملة مش بيحوّل المبالغ اللي اتسجلت قبل كده، بيغيّر الاسم الظاهر بس. نكمّل؟'))return;S.cur=c;save();buzz();toast('اتغيّرت العملة ✓');render()};
